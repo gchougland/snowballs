@@ -1,0 +1,157 @@
+{
+  "RequireNewClick": true,
+  "ClickQueuingTimeout": 0,
+  "Cooldown": {
+    "Cooldown": 1.2
+  },
+  "Interactions": [
+    {
+      "Type": "Snowballs_Charging",
+      "Big": true,
+      "AllowIndefiniteHold": true,
+      "DisplayProgress": true,
+      "CancelOnOtherClick": true,
+      "FailOnDamage": false,
+      "Next": {
+        "0.00": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.0,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "0.15": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.125,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "0.30": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.25,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "0.45": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.375,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "0.60": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.5,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "0.75": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.625,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "0.90": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.75,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "1.05": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 0.875,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        },
+        "1.20": {
+          "Type": "Serial",
+          "Interactions": [
+            "Snowballs_Big_Throw_Windup",
+            {
+              "Type": "Snowballs_Throw",
+              "Charge": 1.0,
+              "Big": true,
+              "Effects": {
+                "WorldSoundEventId": "SFX_Unarmed_Swing",
+                "LocalSoundEventId": "SFX_Unarmed_Swing"
+              }
+            }
+          ]
+        }
+      },
+      "Failed": {
+        "Type": "Simple"
+      }
+    }
+  ]
+}

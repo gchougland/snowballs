@@ -1,0 +1,172 @@
+$C = "../Common.ui";
+
+$C.@PageOverlay {
+  LayoutMode: Middle;
+  Group {
+    Anchor: (Width: 824, Height: 700);
+    LayoutMode: Top;
+    Padding: (Full: 2);
+    Background: #426479;
+    Group { Anchor: (Height: 3); Background: #8ce5df; }
+    Group {
+      FlexWeight: 1;
+      LayoutMode: Top;
+      Padding: (Horizontal: 24, Top: 20, Bottom: 20);
+      Background: #101d2b(0.98);
+      Label {
+        Anchor: (Height: 19);
+        Text: "SNOWBALLS";
+        Style: (...$C.@TitleStyle, FontSize: 14, TextColor: #8ce5df, LetterSpacing: 3, HorizontalAlignment: Center);
+      }
+      Label {
+        Anchor: (Height: 39);
+        Text: "HALL OF SNOW";
+        Style: (...$C.@TitleStyle, FontSize: 32, TextColor: #f0faff, LetterSpacing: 1, HorizontalAlignment: Center);
+      }
+      Label {
+        Anchor: (Height: 21);
+        Text: "Big combos. Good rivalries. Your best moments.";
+        Style: (FontSize: 14, TextColor: #9aafc1, HorizontalAlignment: Center, VerticalAlignment: Center);
+      }
+      Group { Anchor: (Height: 12); }
+      Group {
+        Anchor: (Height: 92);
+        LayoutMode: Left;
+        Group {
+          FlexWeight: 1;
+          LayoutMode: Top;
+          Padding: (Full: 1);
+          Background: #426876;
+          Group {
+            FlexWeight: 1;
+            LayoutMode: Top;
+            Padding: (Horizontal: 18, Vertical: 10);
+            Background: #172d3b;
+            Label {
+              Anchor: (Height: 21);
+              Text: "YOUR BEST COMBO";
+              Style: (...$C.@TitleStyle, FontSize: 13, TextColor: #98b6c3, LetterSpacing: 1);
+            }
+            Label #PersonalCombo {
+              Anchor: (Height: 43);
+              Text: "0x";
+              Style: (...$C.@TitleStyle, FontSize: 32, TextColor: #a3f3e7, RenderUppercase: false);
+            }
+          }
+        }
+        Group { Anchor: (Width: 12); }
+        Group {
+          FlexWeight: 1;
+          LayoutMode: Top;
+          Padding: (Full: 1);
+          Background: #6c614b;
+          Group {
+            FlexWeight: 1;
+            LayoutMode: Top;
+            Padding: (Horizontal: 18, Vertical: 10);
+            Background: #2b2c31;
+            Label {
+              Anchor: (Height: 21);
+              Text: "YOUR BEST SCORE";
+              Style: (...$C.@TitleStyle, FontSize: 13, TextColor: #c7baa0, LetterSpacing: 1);
+            }
+            Label #PersonalScore {
+              Anchor: (Height: 43);
+              Text: "0";
+              Style: (...$C.@TitleStyle, FontSize: 32, TextColor: #ffdc9b);
+            }
+          }
+        }
+      }
+      Group { Anchor: (Height: 17); }
+      Group {
+        Anchor: (Height: 34);
+        LayoutMode: Left;
+        Label {
+          FlexWeight: 1;
+          Text: "LEADERBOARD";
+          Style: (...$C.@TitleStyle, FontSize: 16, TextColor: #e0edf4, LetterSpacing: 1);
+        }
+        Label #RecordCount {
+          Anchor: (Width: 200);
+          Text: "";
+          Style: (FontSize: 12, TextColor: #8b9fb1, HorizontalAlignment: End, VerticalAlignment: Center);
+        }
+      }
+      Group {
+        Anchor: (Height: 34);
+        LayoutMode: Left;
+        Padding: (Left: 15, Right: 28);
+        Background: #203348;
+        Label { Anchor: (Width: 64); Text: "RANK"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #98b1c4); }
+        Label { FlexWeight: 1; Text: "PLAYER"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #98b1c4); }
+        Label { Anchor: (Width: 130); Text: "BEST COMBO"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #a3d9d5, HorizontalAlignment: End); }
+        Label { Anchor: (Width: 150); Text: "BEST SCORE"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #ddc99f, HorizontalAlignment: End); }
+      }
+      Group { Anchor: (Height: 6); }
+      Group {
+        Anchor: (Height: 282);
+        LayoutMode: TopScrolling;
+        ScrollbarStyle: $C.@DefaultScrollbarStyle;
+        Padding: (Right: 8);
+        Group #Empty {
+          Anchor: (Height: 180);
+          LayoutMode: Top;
+          Padding: (Top: 44);
+          Label {
+            Anchor: (Height: 34);
+            Text: "THE SNOW IS FRESH";
+            Style: (...$C.@TitleStyle, FontSize: 22, TextColor: #b9e6ec, HorizontalAlignment: Center);
+          }
+          Label {
+            Anchor: (Height: 28);
+            Text: "Land a few hits and bank a combo to claim your place.";
+            Style: (FontSize: 14, TextColor: #91aabf, HorizontalAlignment: Center, VerticalAlignment: Center);
+          }
+        }
+        Group #Rows { LayoutMode: Top; }
+      }
+      Group { Anchor: (Height: 12); }
+      Group { Anchor: (Height: 1); Background: #344d62; }
+      Group { Anchor: (Height: 10); }
+      Group {
+        Anchor: (Height: 43);
+        LayoutMode: Left;
+        Group {
+          FlexWeight: 1;
+          LayoutMode: Top;
+          Label {
+            Anchor: (Height: 21);
+            Text: "Keep it rolling. Every hit counts.";
+            Style: (FontSize: 14, TextColor: #c7dbe6, RenderBold: true);
+          }
+          Label {
+            Anchor: (Height: 20);
+            Text: "Combos bank after 4.5s. Misses never reset them.";
+            Style: (FontSize: 12, TextColor: #89a2b7);
+          }
+        }
+        Group {
+          Anchor: (Width: 46, Height: 28, Top: 7);
+          Padding: (Full: 1);
+          Background: #5d768b;
+          Group {
+            Anchor: (Full: 0);
+            Background: #24384a;
+            Label {
+              Anchor: (Full: 0);
+              Text: "ESC";
+              Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #dbeaf4, HorizontalAlignment: Center);
+            }
+          }
+        }
+        Label {
+          Anchor: (Width: 129);
+          Padding: (Left: 10);
+          Text: "Back to the snow";
+          Style: (FontSize: 13, TextColor: #a4bed0, VerticalAlignment: Center);
+        }
+      }
+    }
+  }
+}

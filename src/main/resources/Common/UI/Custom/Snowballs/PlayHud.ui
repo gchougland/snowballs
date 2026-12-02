@@ -1,0 +1,132 @@
+$C = "../Common.ui";
+
+Group #SnowballsHud {
+  Anchor: (Full: 0);
+  Group #Frost1 { Anchor: (Full: 0); Background: (TexturePath: "Frost1.png"); Visible: false; }
+  Group #Frost2 { Anchor: (Full: 0); Background: (TexturePath: "Frost2.png"); Visible: false; }
+  Group #Frost3 { Anchor: (Full: 0); Background: (TexturePath: "Frost3.png"); Visible: false; }
+
+  // No backing panel: outlined lettering floats directly over the world.
+  Group #ComboPanel {
+    Anchor: (Right: 28, Top: 165, Width: 358, Height: 252);
+    Visible: false;
+    Label #Heat {
+      Anchor: (Left: 10, Top: 0, Width: 320, Height: 23);
+      Style: (...$C.@TitleStyle, FontSize: 14, LetterSpacing: 2, TextColor: #a6eafa, OutlineColor: #081524(0.95));
+    }
+    Group #ComboMotion {
+      Anchor: (Left: 8, Top: 21, Width: 340, Height: 86);
+      Group #ComboFlames {
+        Anchor: (Left: 0, Top: 0, Width: 200, Height: 86);
+        Visible: false;
+        Sprite {
+          Anchor: (Left: 0, Top: 0, Width: 92, Height: 86);
+          TexturePath: "ComboFireBlue.png";
+          Frame: (Width: 32, Height: 32, PerRow: 2, Count: 4);
+          FramesPerSecond: 9;
+        }
+        Sprite {
+          Anchor: (Left: 80, Top: 4, Width: 92, Height: 78);
+          TexturePath: "ComboFireBlue.png";
+          Frame: (Width: 32, Height: 32, PerRow: 2, Count: 4);
+          FramesPerSecond: 11;
+        }
+      }
+      Label #Combo {
+        Anchor: (Left: 0, Top: 0, Width: 207, Height: 86);
+        Text: "1x";
+        Style: (FontName: "Secondary", FontSize: 64, TextColor: #d9f6ff, OutlineColor: #081524(0.95), RenderBold: true, VerticalAlignment: Center, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 35);
+      }
+      Label #ComboWord {
+        Anchor: (Left: 206, Top: 38, Width: 134, Height: 35);
+        Text: "COMBO";
+        Style: (...$C.@TitleStyle, FontSize: 23, TextColor: #d9f6ff, OutlineColor: #081524(0.95), LetterSpacing: 1);
+      }
+    }
+    Label #Round {
+      Anchor: (Left: 10, Top: 40, Width: 330, Height: 46);
+      Visible: false;
+      Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #a1f3d9, OutlineColor: #081524(0.95), ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 18);
+    }
+    Group #ComboTimerTrack {
+      Anchor: (Left: 12, Top: 113, Width: 300, Height: 4);
+      Background: #132b40(0.75);
+      Group #ComboTimerFill { Anchor: (Left: 0, Top: 0, Width: 300, Height: 4); Background: #d9f6ff; }
+    }
+    Group {
+      Anchor: (Left: 12, Top: 126, Width: 310, Height: 32);
+      LayoutMode: Left;
+      Label #ProjectedScore {
+        Anchor: (Width: 175);
+        Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #ffffff, OutlineColor: #081524(0.95), ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 16);
+      }
+      Label {
+        FlexWeight: 1;
+        Text: "POINTS";
+        Style: (...$C.@TitleStyle, FontSize: 12, LetterSpacing: 2, TextColor: #a5c8d8, OutlineColor: #081524(0.95), VerticalAlignment: Center);
+      }
+    }
+    Group #TrickPanel {
+      Anchor: (Left: 12, Top: 170, Width: 318, Height: 78);
+      Visible: false;
+      Group { Anchor: (Left: 0, Top: 0, Width: 3, Height: 60); Background: #ffd593; }
+      Label #Tricks {
+        Anchor: (Left: 13, Right: 0, Top: 0, Bottom: 0);
+        Style: (FontName: "Secondary", FontSize: 16, RenderBold: true, TextColor: #ffe4a7, OutlineColor: #081524(0.95), Wrap: true);
+      }
+    }
+  }
+
+  Group #RivalsPanel {
+    Anchor: (Right: 36, Top: 437, Width: 330, Height: 226);
+    Visible: false;
+    Background: #3e7a91(0.8);
+    Group {
+      Anchor: (Full: 1);
+      Background: #0c2131(0.86);
+      Padding: (Left: 14, Right: 14, Top: 12, Bottom: 10);
+      LayoutMode: Top;
+      Group {
+        Anchor: (Height: 29, Bottom: 6);
+        LayoutMode: Left;
+        Group { Anchor: (Width: 23, Height: 23, Right: 9); Background: (TexturePath: "SnowflakeIcon.png"); }
+        Label {
+          FlexWeight: 1;
+          Text: "SNOWBALL RIVALS";
+          Style: (...$C.@TitleStyle, FontSize: 16, LetterSpacing: 1, TextColor: #c6f2ff);
+        }
+      }
+      Group { Anchor: (Height: 1, Bottom: 8); Background: #3e7a91(0.7); }
+      Group #RivalRows { LayoutMode: Top; }
+    }
+  }
+
+  Label #Snowman {
+    Anchor: (Top: 98, Height: 42, Left: 0, Right: 0);
+    Visible: false;
+    Style: (...$C.@TitleStyle, FontSize: 27, TextColor: #ecfbff, OutlineColor: #081524(0.95), HorizontalAlignment: Center);
+  }
+  Group {
+    Anchor: (Top: 145, Left: 0, Right: 0, Height: 76);
+    LayoutMode: Center;
+    Group #CollectionToast {
+      Anchor: (Width: 328, Height: 76);
+      Background: #6096af(0.8);
+      Visible: false;
+      Group {
+        Anchor: (Full: 1);
+        Background: #0c2438(0.90);
+        Group { Anchor: (Left: 15, Top: 13, Width: 46, Height: 46); Background: (TexturePath: "SnowflakeIcon.png"); }
+        Label {
+          Anchor: (Left: 75, Top: 11, Width: 238, Height: 19);
+          Text: "SECRET SNOWFLAKES";
+          Style: (...$C.@TitleStyle, FontSize: 12, LetterSpacing: 1, TextColor: #8ccdde);
+        }
+        Label #CollectionCount {
+          Anchor: (Left: 74, Top: 32, Width: 236, Height: 31);
+          Style: (...$C.@TitleStyle, FontSize: 29, TextColor: #e4faff);
+        }
+      }
+    }
+  }
+}

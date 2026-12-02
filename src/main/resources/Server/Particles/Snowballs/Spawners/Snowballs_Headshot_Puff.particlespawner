@@ -1,0 +1,114 @@
+{
+  "RenderMode": "BlendLinear",
+  "EmitOffset": {
+    "X": {
+      "Min": 0.0,
+      "Max": 0.1
+    },
+    "Y": {
+      "Min": 0.0,
+      "Max": 0.2
+    },
+    "Z": {
+      "Min": 0.0,
+      "Max": 0.1
+    }
+  },
+  "ParticleRotationInfluence": "Billboard",
+  "LinearFiltering": false,
+  "ParticleRotateWithSpawner": false,
+  "MaxConcurrentParticles": 6,
+  "ParticleLifeSpan": {
+    "Min": 0.28,
+    "Max": 0.55
+  },
+  "TrailSpawnerPositionMultiplier": 1,
+  "TrailSpawnerRotationMultiplier": 1,
+  "TotalParticles": {
+    "Min": 6,
+    "Max": 6
+  },
+  "InitialVelocity": {
+    "Speed": {
+      "Min": 0.5,
+      "Max": 1.8
+    },
+    "Yaw": {
+      "Min": -180.0,
+      "Max": 180.0
+    },
+    "Pitch": {
+      "Min": -65,
+      "Max": 80
+    }
+  },
+  "Particle": {
+    "Texture": "Particles/Textures/Smoke/Smoke.png",
+    "ScaleRatioConstraint": "None",
+    "UVOption": "None",
+    "Animation": {
+      "0": {
+        "Opacity": 0.9,
+        "Color": "#f5fcff",
+        "Scale": {
+          "X": {
+            "Min": 0.55,
+            "Max": 0.55
+          },
+          "Y": {
+            "Min": 0.55,
+            "Max": 0.55
+          }
+        }
+      },
+      "25": {
+        "Opacity": 0.75
+      },
+      "100": {
+        "Opacity": 0,
+        "Scale": {
+          "X": {
+            "Min": 1.6,
+            "Max": 1.6
+          },
+          "Y": {
+            "Min": 1.6,
+            "Max": 1.6
+          }
+        }
+      }
+    },
+    "InitialAnimationFrame": {
+      "Scale": {
+        "X": {
+          "Min": 0.8,
+          "Max": 1
+        },
+        "Y": {
+          "Min": 0.8,
+          "Max": 1
+        }
+      },
+      "Opacity": 1.0
+    }
+  },
+  "UseEmitDirection": false,
+  "Shape": "Sphere",
+  "SpawnBurst": true,
+  "SpawnRate": {
+    "Min": 120,
+    "Max": 120
+  },
+  "Attractors": [
+    {
+      "DampingMultiplier": {
+        "X": 0.93,
+        "Y": 0.96,
+        "Z": 0.93
+      },
+      "LinearAcceleration": {
+        "Y": 0.3
+      }
+    }
+  ]
+}

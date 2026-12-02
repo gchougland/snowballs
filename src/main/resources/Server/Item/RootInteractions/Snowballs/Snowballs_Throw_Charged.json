@@ -1,0 +1,125 @@
+{
+  "RequireNewClick": true,
+  "ClickQueuingTimeout": 0,
+  "Cooldown": {
+    "Cooldown": 0.25
+  },
+  "Interactions": [
+    {
+      "Type": "Snowballs_Charging",
+      "Big": false,
+      "AllowIndefiniteHold": true,
+      "DisplayProgress": true,
+      "CancelOnOtherClick": true,
+      "FailOnDamage": false,
+      "Next": {
+        "0.00": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.0,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "0.15": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.125,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "0.30": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.25,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "0.45": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.375,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "0.60": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.5,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "0.75": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.625,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "0.90": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.75,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "1.05": {
+          "Type": "Snowballs_Throw",
+          "Charge": 0.875,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        },
+        "1.20": {
+          "Type": "Snowballs_Throw",
+          "Charge": 1.0,
+          "Big": false,
+          "Effects": {
+            "ItemPlayerAnimationsId": "Snowballs",
+            "ItemAnimationId": "Throw",
+            "WorldSoundEventId": "SFX_Unarmed_Swing",
+            "LocalSoundEventId": "SFX_Unarmed_Swing"
+          }
+        }
+      },
+      "Failed": {
+        "Type": "Simple"
+      },
+      "Effects": {
+        "ItemAnimationId": "Charge",
+        "ClearAnimationOnFinish": true
+      }
+    }
+  ]
+}

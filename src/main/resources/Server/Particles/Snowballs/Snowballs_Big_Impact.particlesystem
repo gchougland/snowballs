@@ -1,0 +1,17 @@
+{
+  "Spawners": [
+    {
+      "SpawnerId": "Snowballs_Big_Flakes"
+    },
+    {
+      "SpawnerId": "Snowballs_Big_Puff"
+    },
+    {
+      "SpawnerId": "Snowballs_Impact_Splash"
+    }
+  ],
+  "LifeSpan": 0.15,
+  "CullDistance": 100,
+  "BoundingRadius": 12,
+  "IsImportant": true
+}

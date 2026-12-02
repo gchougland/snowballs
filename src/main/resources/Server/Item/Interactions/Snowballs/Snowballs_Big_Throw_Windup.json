@@ -1,0 +1,8 @@
+{
+  "Type": "Simple",
+  "Effects": {
+    "ItemPlayerAnimationsId": "Block",
+    "ItemAnimationId": "HeavyThrow"
+  },
+  "RunTime": 0.633
+}

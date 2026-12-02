@@ -1,0 +1,63 @@
+{
+  "Model": "Items/Snowballs/Big_Projectile.blockymodel",
+  "Texture": "Items/Snowballs/Snowball.png",
+  "HitBox": {
+    "Min": {
+      "X": -0.42,
+      "Y": -0.42,
+      "Z": -0.42
+    },
+    "Max": {
+      "X": 0.42,
+      "Y": 0.42,
+      "Z": 0.42
+    }
+  },
+  "MinScale": 1,
+  "MaxScale": 1,
+  "Trails": [
+    {
+      "TrailId": "Snowballs_Arc",
+      "TargetEntityPart": "Entity",
+      "TargetNodeName": "Origin",
+      "PositionOffset": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      },
+      "RotationOffset": {
+        "Yaw": 90,
+        "Pitch": 0,
+        "Roll": 45
+      }
+    },
+    {
+      "TrailId": "Snowballs_Arc",
+      "TargetEntityPart": "Entity",
+      "TargetNodeName": "Origin",
+      "PositionOffset": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      },
+      "RotationOffset": {
+        "Yaw": 0,
+        "Pitch": 45,
+        "Roll": 90
+      }
+    }
+  ],
+  "Particles": [
+    {
+      "SystemId": "Snowballs_Trail",
+      "TargetEntityPart": "Entity",
+      "TargetNodeName": "Origin",
+      "Scale": 1.6,
+      "PositionOffset": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      }
+    }
+  ]
+}

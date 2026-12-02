@@ -1,0 +1,11 @@
+{
+  "Spawners": [
+    {
+      "SpawnerId": "Snowballs_Trail_Flakes"
+    }
+  ],
+  "LifeSpan": 0,
+  "CullDistance": 100,
+  "BoundingRadius": 4,
+  "IsImportant": true
+}

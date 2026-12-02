@@ -1,0 +1,36 @@
+{
+  "TranslationProperties": {
+    "Name": "snowballs.items.Snowballs_Splat_7.name",
+    "Description": "snowballs.items.Snowballs_Splat_7.description"
+  },
+  "Icon": "Icons/ItemsGenerated/Snowballs_Big_Snowball.png",
+  "PlayerAnimationsId": "Block",
+  "Model": "Items/Snowballs/Splat_7.blockymodel",
+  "Texture": "Items/Snowballs/Snowball.png",
+  "MaxStack": 1,
+  "Interactions": {
+    "Primary": "Block_Primary",
+    "Secondary": "Block_Secondary"
+  },
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Items/Snowballs/Splat_7.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Items/Snowballs/Snowball.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Snowballs_Splat_7",
+    "Gathering": {
+      "Soft": {}
+    },
+    "BlockParticleSetId": "Snow",
+    "BlockSoundSetId": "Snow",
+    "PhysicalMaterialId": "Snow",
+    "ParticleColor": "#effaff"
+  },
+  "ItemSoundSetId": "ISS_Blocks_Soft"
+}

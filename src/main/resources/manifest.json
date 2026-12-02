@@ -1,0 +1,11 @@
+{
+  "Group": "Hexvane",
+  "Name": "Snowballs",
+  "Version": "${plugin_version}",
+  "Description": "Playful snowball fights, trick shots and hidden winter treasures.",
+  "Authors": [{ "Name": "Hexvane" }],
+  "ServerVersion": "${server_version}",
+  "Main": "com.hexvane.snowballs.SnowballsPlugin",
+  "IncludesAssetPack": true,
+  "DisabledByDefault": false
+}

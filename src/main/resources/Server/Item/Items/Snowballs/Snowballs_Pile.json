@@ -1,0 +1,67 @@
+{
+  "TranslationProperties": {
+    "Name": "snowballs.items.Snowballs_Pile.name",
+    "Description": "snowballs.items.Snowballs_Pile.description"
+  },
+  "PlayerAnimationsId": "Block",
+  "Categories": [
+    "Furniture.Decorations"
+  ],
+  "Icon": "Icons/ItemsGenerated/Snowballs_Pile.png",
+  "BlockType": {
+    "BlockParticleSetId": "Snow",
+    "BlockSoundSetId": "Snow",
+    "CustomModel": "Items/Snowballs/Snowball_Pile.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Items/Snowballs/Snowball.png",
+        "Weight": 1
+      }
+    ],
+    "DrawType": "Model",
+    "Gathering": {
+      "Soft": {}
+    },
+    "HitboxType": "Snowballs_Pile",
+    "Material": "Solid",
+    "Opacity": "Transparent",
+    "ParticleColor": "#e8f4ff",
+    "PlacementSettings": {
+      "RotationMode": "Default"
+    },
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "Snowballs_Pile_Use"
+          }
+        ]
+      }
+    },
+    "InteractionHint": "snowballs.interactionHints.takeSnowballs"
+  },
+  "Tags": {
+    "Type": [
+      "Furniture"
+    ],
+    "Family": [
+      "Snowballs"
+    ]
+  },
+  "IconProperties": {
+    "Scale": 0.7,
+    "Rotation": [
+      18,
+      10,
+      354
+    ],
+    "Translation": [
+      -2,
+      -9
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Soft",
+  "MaxStack": 25,
+  "Model": "Items/Snowballs/Snowball_Pile.blockymodel",
+  "Texture": "Items/Snowballs/Snowball.png"
+}

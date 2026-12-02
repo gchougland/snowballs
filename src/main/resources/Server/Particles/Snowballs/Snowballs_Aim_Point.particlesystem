@@ -1,0 +1,11 @@
+{
+  "Spawners": [
+    {
+      "SpawnerId": "Snowballs_Aim_Point"
+    }
+  ],
+  "LifeSpan": 0.16,
+  "CullDistance": 90,
+  "BoundingRadius": 1,
+  "IsImportant": true
+}

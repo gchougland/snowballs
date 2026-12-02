@@ -1,0 +1,55 @@
+$C = "../Common.ui";
+
+Group #RowFrame {
+  Anchor: (Height: 50, Bottom: 6);
+  Padding: (Full: 1);
+  Background: #2a4257;
+  Group #RowFill {
+    Anchor: (Full: 0);
+    LayoutMode: Left;
+    Background: #192c3d;
+    Group #Accent { Anchor: (Width: 3); Background: #355569; }
+    Group {
+      FlexWeight: 1;
+      LayoutMode: Left;
+      Padding: (Left: 10, Right: 12, Vertical: 7);
+      Group {
+        Anchor: (Width: 64);
+        Group #RankFrame {
+          Anchor: (Width: 34, Height: 32, Top: 1);
+          Padding: (Full: 1);
+          Background: #426073;
+          Group #RankFill {
+            Anchor: (Full: 0);
+            Background: #223d50;
+            Label #Rank {
+              Anchor: (Full: 0);
+              Text: "";
+              Style: (...$C.@TitleStyle, FontSize: 16, TextColor: #c0d3e0, HorizontalAlignment: Center);
+            }
+          }
+        }
+      }
+      Label #Name {
+        FlexWeight: 1;
+        Text: "";
+        Style: (FontSize: 16, TextColor: #e8f2f8, VerticalAlignment: Center, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 13);
+      }
+      Label #You {
+        Anchor: (Width: 38);
+        Text: "";
+        Style: (...$C.@TitleStyle, FontSize: 11, TextColor: #9fe9df, HorizontalAlignment: End);
+      }
+      Label #BestCombo {
+        Anchor: (Width: 130);
+        Text: "";
+        Style: (...$C.@TitleStyle, FontSize: 19, TextColor: #a3eee2, HorizontalAlignment: End, RenderUppercase: false);
+      }
+      Label #BestScore {
+        Anchor: (Width: 150);
+        Text: "";
+        Style: (...$C.@TitleStyle, FontSize: 19, TextColor: #ffdc9b, HorizontalAlignment: End, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 14);
+      }
+    }
+  }
+}

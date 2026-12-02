@@ -1,0 +1,58 @@
+{
+  "TranslationProperties": {
+    "Name": "snowballs.items.Snowballs_Packed_Snowball.name",
+    "Description": "snowballs.items.Snowballs_Packed_Snowball.description"
+  },
+  "Categories": [
+    "Furniture.Decorations"
+  ],
+  "Icon": "Icons/ItemsGenerated/Snowballs_Big_Snowball.png",
+  "PlayerAnimationsId": "Block",
+  "Model": "Items/Snowballs/Big_Snowball.blockymodel",
+  "Texture": "Items/Snowballs/Snowball.png",
+  "MaxStack": 1,
+  "Interactions": {
+    "Primary": "Block_Primary",
+    "Secondary": "Block_Secondary"
+  },
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Items/Snowballs/Big_Snowball.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Items/Snowballs/Snowball.png",
+        "Weight": 1
+      }
+    ],
+    "HitboxType": "Snowballs_Packed_Snowball",
+    "Gathering": {
+      "Soft": {}
+    },
+    "BlockParticleSetId": "Snow",
+    "BlockSoundSetId": "Snow",
+    "PhysicalMaterialId": "Snow",
+    "ParticleColor": "#effaff",
+    "InteractionHint": "server.interactionHints.carry",
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          {
+            "Type": "CarryBlock",
+            "EntityEffectId": "Snowballs_Carry"
+          }
+        ]
+      }
+    }
+  },
+  "ItemSoundSetId": "ISS_Blocks_Soft",
+  "CarryInteractions": {
+    "Primary": "Snowballs_Big_Throw_Charged",
+    "Secondary": "Root_Carry_Place_Block"
+  },
+  "CarryHudInputBindings": {
+    "Primary": "client.hud.inputBindings.throw",
+    "Secondary": "client.hud.inputBindings.place"
+  }
+}

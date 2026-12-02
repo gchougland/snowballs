@@ -1,0 +1,45 @@
+{
+  "TranslationProperties": {
+    "Name": "snowballs.items.Snowballs_Snowball.name",
+    "Description": "snowballs.items.Snowballs_Snowball.description"
+  },
+  "Categories": [
+    "Items.Weapons"
+  ],
+  "Icon": "Icons/ItemsGenerated/Snowballs_Snowball.png",
+  "Model": "Items/Snowballs/Snowball.blockymodel",
+  "Texture": "Items/Snowballs/Snowball.png",
+  "PlayerAnimationsId": "Snowballs",
+  "Quality": "Common",
+  "ItemLevel": 1,
+  "MaxStack": 100,
+  "Utility": {
+    "Usable": true
+  },
+  "Weapon": {},
+  "Interactions": {
+    "Primary": "Snowballs_Throw_Charged",
+    "Secondary": "Snowballs_Throw_Charged"
+  },
+  "Tags": {
+    "Type": [
+      "Weapon"
+    ],
+    "Family": [
+      "Snowballs"
+    ]
+  },
+  "ItemSoundSetId": "ISS_Blocks_Soft",
+  "IconProperties": {
+    "Scale": 1.3,
+    "Rotation": [
+      315,
+      297,
+      297
+    ],
+    "Translation": [
+      -3,
+      -2
+    ]
+  }
+}

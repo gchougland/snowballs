@@ -1,0 +1,20 @@
+{
+  "Model": "Characters/Snowballs/Snowman/Snowman.blockymodel",
+  "Texture": "Characters/Snowballs/Snowman/Snowman.png",
+  "EyeHeight": 0.825,
+  "CrouchOffset": -0.075,
+  "MinScale": 2,
+  "MaxScale": 2,
+  "HitBox": {
+    "Min": {
+      "X": -0.175,
+      "Y": 0,
+      "Z": -0.175
+    },
+    "Max": {
+      "X": 0.175,
+      "Y": 0.95,
+      "Z": 0.175
+    }
+  }
+}

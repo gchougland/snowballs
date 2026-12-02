@@ -1,0 +1,16 @@
+{
+  "TexturePath": "Trails/Arrow.png",
+  "LifeSpan": 32,
+  "Roll": 90,
+  "LightInfluence": 0,
+  "Start": {
+    "Color": "#e5faffee",
+    "Width": 0.18
+  },
+  "End": {
+    "Color": "#96d7ff00",
+    "Width": 0.045
+  },
+  "RenderMode": "BlendLinear",
+  "Smooth": true
+}

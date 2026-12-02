@@ -1,0 +1,23 @@
+$C = "../Common.ui";
+
+Group {
+  Anchor: (Height: 49, Bottom: 4);
+  Group { Anchor: (Bottom: 0, Left: 0, Right: 0, Height: 1); Background: #355567(0.55); }
+  Label #OwnName {
+    Anchor: (Left: 0, Top: 0, Width: 149, Height: 20);
+    Style: (FontSize: 13, TextColor: #93c7cf, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 8);
+  }
+  Label #OpponentName {
+    Anchor: (Right: 0, Top: 0, Width: 149, Height: 20);
+    Style: (FontSize: 13, TextColor: #c9bbc0, HorizontalAlignment: End, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 8);
+  }
+  Label #OwnScore {
+    Anchor: (Left: 0, Top: 18, Width: 119, Height: 29);
+    Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #9ef2e0);
+  }
+  Group { Anchor: (Left: 139, Top: 19, Width: 20, Height: 20); Background: (TexturePath: "SnowflakeIcon.png"); }
+  Label #OpponentScore {
+    Anchor: (Right: 0, Top: 18, Width: 119, Height: 29);
+    Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #ffd593, HorizontalAlignment: End);
+  }
+}
