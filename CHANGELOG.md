@@ -2,8 +2,19 @@
 
 ## 0.1.5 — Unreleased
 
+- New optional shared storage for networks: with `"Storage": "Postgres"`, all servers on one database share the leaderboard, snowflake finds and Santa hats, with an optional Redis cache for the leaderboard. Existing files are imported on first start. File storage stays the default.
+- With shared storage, snowflakes are matched by world and position, so copies of one map share a hunt and a snowflake replaced at the same spot stays found.
+- All player-facing text (chat, HUD, leaderboard, trick names, command descriptions) now comes from `snowballs.lang`, so the mod can be translated.
+- Code cleanup: shared helpers replace duplicated file-writing, thread and player-lookup code; asset IDs live in one place; the snowman costume has its own class; logging uses Hytale's logger throughout. Dependency versions are pinned in `gradle/libs.versions.toml`.
+- `/snowballs clearleaderboard` and `/snowballs resetflakes` now reply once their save has finished instead of holding up the server while it saves.
+- Now runs on the Hytale 0.8 pre-release (tested on 0.8.0-pre.8). It no longer loads on 0.7.
+- Snowball piles, splats and mounds work only on the world's normal terrain. Piles placed on other block grids new in 0.8 cannot be picked up there, and snowballs leave no splats on them.
+- The combo timer bar and the leaderboard's medal colours and "YOU" row now show their colours.
+- Combo, points and trick text sit on a soft dark backing, and the snowman timer has its own banner. Small text no longer shows dark boxes behind each letter.
+- Less server work when many players throw at once: snowball-on-snowball checks only compare nearby snowballs, collectible checks skip distant snowflakes, each player's HUD reads only their own rivalries and resends only what changed, and saves are written in the background instead of on the game thread.
+- The leaderboard file only keeps players who have a score.
 - Doubled the snowman visual size while retaining the existing player-sized collision box and camera height. The costume temporarily suppresses skin cosmetics and restores the Santa hat after it expires.
-- Completing a nonempty world snowflake hunt now unlocks the red Santa hat used by Aetherhaven through Hytale's native `SantaHat.Red` cosmetic. It applies automatically on this server across reconnects and worlds, and returns after a snowman transformation.
+- Completing a nonempty world snowflake hunt now unlocks Hytale's native red `SantaHat.Red` cosmetic. It applies automatically on this server across reconnects and worlds, and returns after a snowman transformation.
 - Saved completion rewards survive later changes to the hunt. Existing completed progress migrates on upgrade; empty worlds and removing uncollected markers do not newly award the hat.
 - Added `/snowballs resetflakes` to clear your finds and Santa hat entitlement across all saved worlds while preserving placed snowflakes and other players' progress.
 - Added `/snowballs clearleaderboard`, requiring `snowballs.admin.clearleaderboard`, to clear all records and cancel pending combo rounds.
@@ -42,7 +53,7 @@
 ## 0.1.0 — Initial implementation
 
 - Added the pre-release mod scaffold, embedded asset pack, Java 25 build, release-JAR checks, and both `runServer` and `runServerNoSync`.
-- Imported the Aetherhaven snowball and pile assets into the Snowballs namespace.
+- Imported the snowball and pile assets from the author's Aetherhaven mod into the Snowballs namespace.
 - Added nine charge strengths, ballistic throws, player momentum, underhand lobs, sprint fastballs, jump bonuses, and downward slams.
 - Added trajectory ribbons, snowflake trails, snow impacts, headshot effects, and projectile-on-projectile snow poofs.
 - Added interacting pile pickup with eight snowballs and a 20-second respawn; normal breaks stay removed.

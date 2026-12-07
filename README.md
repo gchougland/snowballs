@@ -1,8 +1,8 @@
 # Snowballs
 
-A Hytale pre-release mod for casual snowball fights: charged arcing throws, snow clouds, trick shots, growing snowballs, personal snowflake hunts, and spontaneous rivalries.
+A Hytale mod for casual snowball fights: charged arcing throws, snow clouds, trick shots, growing snowballs, personal snowflake hunts, and spontaneous rivalries.
 
-Version: **0.1.5**. Manifest compatibility: **`>=0.7.0-pre.4 <0.8.0`**. This project targets the **pre-release** update channel and its native carryable-block mechanics. Use matching pre-release clients and server assets.
+Version: **0.1.5**. Manifest compatibility: **`>=0.8.0-pre.8 <0.9.0`**. This project targets the **pre-release** update channel (tested on 0.8.0-pre.8) and its native carryable-block mechanics. Use matching pre-release clients and server assets.
 
 ## Build and run
 
@@ -22,11 +22,11 @@ The release artifact is `build/libs/Snowballs-0.1.5.jar`. For another server, re
 | `runServer` | Runs the pre-release development server, then runs `syncAssets` after it stops. |
 | `syncAssets` | Copies `build/resources/main` back into `src/main/resources`, excluding `manifest.json`. This preserves assets edited through the game, and can overwrite source assets with the build copy. |
 | `runServerNoSync` | Uses the same server classpath, arguments, environment, Java launcher, and working directory without copying assets back on exit. |
-| `test` | Runs the gameplay, throw-math, and world-persistence unit tests. |
+| `test` | Runs the gameplay, throw-math, persistence and shared-storage tests. The storage tests start a temporary embedded Postgres. |
 | `validateAssets` | Loads the mod and assets with the installed pre-release server in an isolated build directory, validates, then exits. |
-| `verifyReleaseJar` | Checks for the manifest and prevents bundling server classes or nested JARs. Also part of `check`. |
+| `verifyReleaseJar` | Checks for the manifest and prevents bundling server classes, nested JARs or unrelocated libraries. Also part of `check`. |
 
-`python tools/validate_assets.py` checks JSON structure and asset references against the installed pre-release `Assets.zip` and local shared-source schemas. It accepts `--assets PATH` and `--schemas PATH`. This complements the server's asset validation; it does not render particles or UI.
+The release JAR bundles the Postgres and Redis drivers, relocated under `com.hexvane.snowballs.lib` so they cannot clash with another plugin's copies. Deploy `Snowballs-<version>.jar`, not the `-plain` JAR.
 
 ## Get started
 
@@ -117,7 +117,7 @@ Placement adds a new collectible identity to that world's total. A snowball pass
 
 Breaking a marker removes it from the total and removes that identity from collected counts. Replacing it creates a new collectible, even at the same coordinates. Registration currently comes from normal player placement events: marker blocks introduced solely by prefab import, direct world edits, or a different plugin need to be placed again through that route to enter the registry.
 
-Successfully collecting the last hidden snowflake in a **nonempty world hunt** unlocks a Santa hat. The reward is saved for your player UUID and automatically applied while you are on this server, including after reconnecting, restarting, or entering another world. It uses the native red `SantaHat.Red` cosmetic and the same base-game assets used by Aetherhaven. Your normal head cosmetic returns when the reward is cleared; the server reward does not change your account's global cosmetic selection.
+Successfully collecting the last hidden snowflake in a **nonempty world hunt** unlocks a Santa hat. The reward is saved for your player UUID and automatically applied while you are on this server, including after reconnecting, restarting, or entering another world. It uses the game's native red `SantaHat.Red` cosmetic. Your normal head cosmetic returns when the reward is cleared; the server reward does not change your account's global cosmetic selection.
 
 An earned hat remains unlocked if the builder later adds or removes snowflakes. Removing an uncollected marker does not itself grant a reward. On upgrade, existing progress that already completes a nonempty world hunt earns the reward once. During a snowman transformation the hat is hidden, then returns when your player model is restored. Use `/snowballs resetflakes` to revoke the reward and restart your hunts.
 
@@ -128,7 +128,7 @@ Data lives under the server working directory at `mods/Hexvane_Snowballs/` (norm
 | File | Stored data |
 | --- | --- |
 | `leaderboard.json` | `version`, `players`; each row contains `uuid`, `name`, `highestCombo`, and `highestScore`. |
-| `worlds/<world-uuid>.properties` | World-local marker identities, collected identities and earned Santa hat rewards per player, pending pile respawns, and mound expiry. |
+| `worlds/<world-uuid>.properties` | World-local marker identities, collected identities and earned Santa hat rewards per player, pending pile respawns, and mound expiry. With Postgres storage, player finds and rewards live in the database instead (see below). |
 
 World-property keys are `format=2`, `flake.x,y,z=<collectible UUID>`, `found.<player UUID>=<comma-separated collectible UUIDs>`, `completed.<player UUID>=true`, `pile.x,y,z=<respawn epoch milliseconds>,<rotation>`, and `splat.x,y,z=<stage>,<expiry epoch milliseconds>`. Data is saved through temporary files and atomic replacement where supported. Leaderboard changes save every 10 seconds; dirty world data saves approximately every 5 seconds and on shutdown. Earning a reward, resetting progress, and clearing the leaderboard save immediately. Saved worlds are read at startup so rewards and resets include unloaded worlds. Unloaded chunks retain timers and are reconciled after loading. Active rivalry and frost state are transient.
 
@@ -137,21 +137,42 @@ The mod creates `mods/Hexvane_Snowballs/config.json` inside the server directory
 ```json
 {
   "EnableArcPreview": false,
-  "SnowballsPerPile": 8
+  "SnowballsPerPile": 8,
+  "Storage": "File",
+  "PostgresUrl": "jdbc:postgresql://localhost:5432/hytale",
+  "PostgresUser": "",
+  "PostgresPassword": "",
+  "TablePrefix": "hexvane_snowballs_",
+  "RedisUrl": ""
 }
 ```
 
 Restart the server after changing this file. `EnableArcPreview: true` enables the aiming guide while charging both normal and big snowballs; charge strength, release behavior, and flight trails remain available with either setting. `SnowballsPerPile` must be an integer from **1 to 100**. Startup adds missing settings while preserving existing choices, including an explicitly enabled arc preview. This project's local development config has its arc preview set to false.
 
+### Sharing the leaderboard across servers
+
+With `"Storage": "Postgres"`, every server pointing at the same database shares one leaderboard and one snowflake hunt. Players keep their records, finds and Santa hat when they move between servers.
+
+- **Connection:** `PostgresUrl`, `PostgresUser` and `PostgresPassword`. The `SNOWBALLS_POSTGRES_PASSWORD` environment variable overrides the password, so it can stay out of the file.
+- **Tables:** the mod creates `<prefix>meta`, `<prefix>leaderboard`, `<prefix>snowflakes` and `<prefix>completions` itself. `TablePrefix` defaults to `hexvane_snowballs_` and may contain only lowercase letters, digits and underscores.
+- **Redis (optional):** set `RedisUrl` (for example `redis://:password@host:6379/0`) to cache the top 100 for 5 seconds under `hexvane:snowballs:leaderboard`, so servers do not each query Postgres for it. Postgres stays the source of truth; if Redis is down, servers read Postgres.
+- **Startup:** if the database cannot be reached, Snowballs does not start and logs why. It never falls back to files, so two servers can never disagree. Once running, a database outage does not stop play: records and finds are kept and retried.
+- **Moving from files:** on the first Postgres start, each server copies its `leaderboard.json` into the database (keeping each player's best values) and renames it `leaderboard.json.imported`. Finds and earned hats in `worlds/*.properties` are copied too and then removed from those files, which keep only the course layout, piles and splats. Doing this on several servers merges their data.
+- **Snowflakes are matched by world UUID and block position.** Servers running copies of the same world folder, such as containers built from one world template, share one hunt. Copy `mods/Hexvane_Snowballs/worlds/<world-uuid>.properties` along with the world: it holds where the snowflakes are. A different map is a separate hunt. Replacing a snowflake at the same spot keeps it found.
+- **Clearing:** `/snowballs clearleaderboard` clears the board for every server. Other servers drop their pending combos within about 10 seconds. `/snowballs resetflakes` clears the player's finds everywhere.
+
+Gameplay never waits on the database. Records are written every 10 seconds, finds right away in the background, and a player's data loads in the background when they join; their Santa hat appears once it has loaded.
+
 These are the remaining source tuning points:
 
 | Location | Keys or values |
 | --- | --- |
-| `game/SnowballGame.java` | `COMBO_TIMEOUT_MS`, `RIVALRY_TIMEOUT_MS`, `RETURN_FIRE_MS`, `SNOWMAN_DURATION_MS`, `SNOW_MELT_MS`, `TOAST_MS`, and `calculateScore`. |
-| `game/TrickShot.java` | Labels and point bonuses for all seven tricks. |
-| `throwing/ThrowMath.java` | Speed/lift curves, style priority, downward threshold `-0.72`, inherited momentum `0.55`, velocity cap `14`, airborne lift `1.1`. |
-| `throwing/SnowballCombat.java` | Big radius `4`, knockback `1.15/0.55` small and `6/3` big (horizontal/upward), head region `0.77`, 8-second projectile lifetime, per-player projectile limit `16`. |
-| `world/SnowballWorldService.java` | `PILE_RESPAWN_MILLIS`, `MAX_SPLATS`, `splatLifetime`, collectible visibility/range. |
+| `game/SnowballGame.java` | Combo, rivalry, return-fire, snowman and melt timings, trick thresholds, and `calculateScore`. |
+| `game/TrickShot.java` | Point bonuses for all seven tricks. |
+| `throwing/ThrowMath.java` | Speed/lift curves, style priority, `SLAM_PITCH`, `MOMENTUM_SHARE`, `MAX_MOMENTUM`, `AIRBORNE_LIFT`. |
+| `throwing/SnowballCombat.java` | `BIG_PUFF_RADIUS_SQUARED`, knockback, `HEADSHOT_HEIGHT`, `PROJECTILE_LIFETIME_MS`, `MAX_ACTIVE_PER_PLAYER`, `THROW_COOLDOWN_MS`. |
+| `world/SnowballWorldService.java` | `PILE_RESPAWN_MILLIS`, `MAX_SPLATS`, `splatLifetime`, snowflake visibility range and hit radius. |
+| `Server/Languages/en-US/snowballs.lang` | Every player-facing text: item names, chat, HUD, leaderboard, trick names and command descriptions. |
 | `Server/Item/RootInteractions/Snowballs/` | Charging `Next` thresholds, custom `Charge`/`Big` fields, input cooldowns. |
 | `Server/ProjectileConfigs/Snowballs/` | `Physics.Gravity` (`18`), terminal velocity, contact behavior. |
 | `Server/Particles/Snowballs/`, `Server/Entity/Trails/Snowballs/` | Effect sizes, durations, opacity, and trajectory ribbon. |
@@ -159,9 +180,23 @@ These are the remaining source tuning points:
 
 Java paths above are relative to `src/main/java/com/hexvane/snowballs/`; asset paths are relative to `src/main/resources/`. Rebuild after editing.
 
+## Code layout
+
+| Package | Contents |
+| --- | --- |
+| `game` | Server-independent rules: combos, tricks, rivalries, frost, personal records. Unit tested without a server. |
+| `throwing` | Interactions, throw and collision math, projectile tracking, the tick system and the player lifecycle. |
+| `world` | Piles, splats, secret snowflakes and their per-world files. |
+| `cosmetics` | The snowman costume and the Santa hat reward. |
+| `storage` | Leaderboard and progress storage: the local file, Postgres and the optional Redis cache. |
+| `ui` | The HUD and the leaderboard page. |
+| `command`, `config`, `util` | `/snowballs`, `config.json`, and small shared helpers. |
+
+`SnowballAssets` lists every asset ID the code refers to. `SnowballsPlugin` wires everything together.
+
 ## Asset provenance and verification
 
-The snowball and pile models, snow texture, and corresponding icons were copied from the user's **Aetherhaven** mod into the Snowballs namespace. Projectile-centered variants and growing/packed snowball geometry derive from that snowball model. The base game's **WinterHoliday_Snowman** model and texture were copied from the installed pre-release assets into `Common/Characters/Snowballs/Snowman` for use as a player model. The secret icon comes from the base WinterHoliday snowflake. The Santa hat uses Hytale's native `SantaHat.Red` cosmetic, matching the base Santa hat assets used by Aetherhaven.
+The snowball and pile models, snow texture, and corresponding icons were copied from the author's **Aetherhaven** mod into the Snowballs namespace. Projectile-centered variants and growing/packed snowball geometry derive from that snowball model. The base game's **WinterHoliday_Snowman** model and texture were copied from the installed pre-release assets into `Common/Characters/Snowballs/Snowman` for use as a player model. The secret icon comes from the base WinterHoliday snowflake. The Santa hat uses Hytale's native `SantaHat.Red` cosmetic.
 
 Custom particle definitions, sound-event layering, and animation mappings reference textures, audio recordings, and animations supplied by Hytale. Snowballs' UI and gameplay code were created for this project. This repository does not assign a new license to Aetherhaven or Hytale assets, or to the shared-source reference material.
 

@@ -6,13 +6,15 @@ Group #SnowballsHud {
   Group #Frost2 { Anchor: (Full: 0); Background: (TexturePath: "Frost2.png"); Visible: false; }
   Group #Frost3 { Anchor: (Full: 0); Background: (TexturePath: "Frost3.png"); Visible: false; }
 
-  // No backing panel: outlined lettering floats directly over the world.
+  // A faint backing keeps the small lettering readable over the world. The 0.7 client draws text
+  // outlines below about 34 px as dark boxes behind each letter, so only the big combo number keeps one.
   Group #ComboPanel {
     Anchor: (Right: 28, Top: 165, Width: 358, Height: 252);
     Visible: false;
+    Group { Anchor: (Left: 0, Top: 0, Width: 340, Height: 166); Background: #081524(0.42); }
     Label #Heat {
       Anchor: (Left: 10, Top: 0, Width: 320, Height: 23);
-      Style: (...$C.@TitleStyle, FontSize: 14, LetterSpacing: 2, TextColor: #a6eafa, OutlineColor: #081524(0.95));
+      Style: (...$C.@TitleStyle, FontSize: 14, LetterSpacing: 2, TextColor: #a6eafa);
     }
     Group #ComboMotion {
       Anchor: (Left: 8, Top: 21, Width: 340, Height: 86);
@@ -39,14 +41,14 @@ Group #SnowballsHud {
       }
       Label #ComboWord {
         Anchor: (Left: 206, Top: 38, Width: 134, Height: 35);
-        Text: "COMBO";
-        Style: (...$C.@TitleStyle, FontSize: 23, TextColor: #d9f6ff, OutlineColor: #081524(0.95), LetterSpacing: 1);
+        Text: %snowballs.hud.combo;
+        Style: (...$C.@TitleStyle, FontSize: 23, TextColor: #d9f6ff, LetterSpacing: 1);
       }
     }
     Label #Round {
       Anchor: (Left: 10, Top: 40, Width: 330, Height: 46);
       Visible: false;
-      Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #a1f3d9, OutlineColor: #081524(0.95), ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 18);
+      Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #a1f3d9, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 18);
     }
     Group #ComboTimerTrack {
       Anchor: (Left: 12, Top: 113, Width: 300, Height: 4);
@@ -58,21 +60,22 @@ Group #SnowballsHud {
       LayoutMode: Left;
       Label #ProjectedScore {
         Anchor: (Width: 175);
-        Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #ffffff, OutlineColor: #081524(0.95), ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 16);
+        Style: (...$C.@TitleStyle, FontSize: 26, TextColor: #ffffff, ShrinkTextToFit: true, MinShrinkTextToFitFontSize: 16);
       }
       Label {
         FlexWeight: 1;
-        Text: "POINTS";
-        Style: (...$C.@TitleStyle, FontSize: 12, LetterSpacing: 2, TextColor: #a5c8d8, OutlineColor: #081524(0.95), VerticalAlignment: Center);
+        Text: %snowballs.hud.points;
+        Style: (...$C.@TitleStyle, FontSize: 12, LetterSpacing: 2, TextColor: #a5c8d8, VerticalAlignment: Center);
       }
     }
     Group #TrickPanel {
-      Anchor: (Left: 12, Top: 170, Width: 318, Height: 78);
+      Anchor: (Left: 0, Top: 170, Width: 340, Height: 78);
       Visible: false;
-      Group { Anchor: (Left: 0, Top: 0, Width: 3, Height: 60); Background: #ffd593; }
+      Background: #081524(0.42);
+      Group { Anchor: (Left: 12, Top: 9, Width: 3, Height: 60); Background: #ffd593; }
       Label #Tricks {
-        Anchor: (Left: 13, Right: 0, Top: 0, Bottom: 0);
-        Style: (FontName: "Secondary", FontSize: 16, RenderBold: true, TextColor: #ffe4a7, OutlineColor: #081524(0.95), Wrap: true);
+        Anchor: (Left: 25, Right: 8, Top: 6, Bottom: 6);
+        Style: (FontName: "Secondary", FontSize: 16, RenderBold: true, TextColor: #ffe4a7, Wrap: true);
       }
     }
   }
@@ -92,7 +95,7 @@ Group #SnowballsHud {
         Group { Anchor: (Width: 23, Height: 23, Right: 9); Background: (TexturePath: "SnowflakeIcon.png"); }
         Label {
           FlexWeight: 1;
-          Text: "SNOWBALL RIVALS";
+          Text: %snowballs.hud.rivals;
           Style: (...$C.@TitleStyle, FontSize: 16, LetterSpacing: 1, TextColor: #c6f2ff);
         }
       }
@@ -101,10 +104,18 @@ Group #SnowballsHud {
     }
   }
 
-  Label #Snowman {
-    Anchor: (Top: 98, Height: 42, Left: 0, Right: 0);
-    Visible: false;
-    Style: (...$C.@TitleStyle, FontSize: 27, TextColor: #ecfbff, OutlineColor: #081524(0.95), HorizontalAlignment: Center);
+  Group {
+    Anchor: (Top: 98, Left: 0, Right: 0, Height: 42);
+    LayoutMode: Center;
+    Group #Snowman {
+      Anchor: (Width: 300, Height: 42);
+      Visible: false;
+      Background: #081524(0.55);
+      Label #SnowmanText {
+        Anchor: (Full: 0);
+        Style: (...$C.@TitleStyle, FontSize: 27, TextColor: #ecfbff, HorizontalAlignment: Center, VerticalAlignment: Center);
+      }
+    }
   }
   Group {
     Anchor: (Top: 145, Left: 0, Right: 0, Height: 76);
@@ -119,7 +130,7 @@ Group #SnowballsHud {
         Group { Anchor: (Left: 15, Top: 13, Width: 46, Height: 46); Background: (TexturePath: "SnowflakeIcon.png"); }
         Label {
           Anchor: (Left: 75, Top: 11, Width: 238, Height: 19);
-          Text: "SECRET SNOWFLAKES";
+          Text: %snowballs.hud.snowflakes;
           Style: (...$C.@TitleStyle, FontSize: 12, LetterSpacing: 1, TextColor: #8ccdde);
         }
         Label #CollectionCount {

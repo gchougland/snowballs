@@ -1,13 +1,13 @@
 package com.hexvane.snowballs.world;
 
+import com.hexvane.snowballs.SnowballAssets;
+import com.hexvane.snowballs.util.AtomicFiles;
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -24,7 +24,11 @@ final class SnowballWorldData {
             if (parts.length != 3) throw new IllegalArgumentException("Invalid block coordinate");
             return new Cell(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
         }
-        @Override public String toString() { return x + "," + y + "," + z; }
+
+        @Override
+        public String toString() {
+            return x + "," + y + "," + z;
+        }
     }
 
     record Pile(long respawnAt, int rotation) {}
@@ -37,6 +41,9 @@ final class SnowballWorldData {
     final Map<Cell, Pile> piles = new HashMap<>();
     final Map<Cell, Splat> splats = new HashMap<>();
     boolean dirty;
+    // Set by the background writer without taking this object's lock; folded back into dirty on the
+    // world thread so a failed write is retried.
+    volatile boolean writeFailed;
     long nextMaintenance;
     long nextParticles;
     long nextSave;
@@ -78,19 +85,26 @@ final class SnowballWorldData {
     }
 
     int found(UUID player) {
-        return (int) collected.getOrDefault(player, Set.of()).stream().filter(snowflakes::containsValue).count();
+        Set<UUID> found = collected.get(player);
+        if (found == null || found.isEmpty()) return 0;
+        // containsValue per find would be quadratic in the number of placed snowflakes.
+        Set<UUID> placed = new HashSet<>(snowflakes.values());
+        return (int) found.stream().filter(placed::contains).count();
     }
 
     static SnowballWorldData load(Path path) throws IOException {
         SnowballWorldData data = new SnowballWorldData();
         if (!Files.exists(path)) return data;
         Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) { properties.load(reader); }
+        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        }
         for (String key : properties.stringPropertyNames()) {
             String value = properties.getProperty(key);
             try {
-                if (key.startsWith("flake.")) data.snowflakes.put(Cell.parse(key.substring(6)), UUID.fromString(value));
-                else if (key.startsWith("found.")) {
+                if (key.startsWith("flake.")) {
+                    data.snowflakes.put(Cell.parse(key.substring(6)), UUID.fromString(value));
+                } else if (key.startsWith("found.")) {
                     Set<UUID> found = new HashSet<>();
                     if (!value.isBlank()) for (String id : value.split(",")) found.add(UUID.fromString(id));
                     data.collected.put(UUID.fromString(key.substring(6)), found);
@@ -104,7 +118,7 @@ final class SnowballWorldData {
                 } else if (key.startsWith("splat.")) {
                     String[] parts = value.split(",");
                     int stage = Integer.parseInt(parts[0]);
-                    if (stage >= 1 && stage <= 8) data.splats.put(Cell.parse(key.substring(6)), new Splat(stage, Long.parseLong(parts[1])));
+                    if (stage >= 1 && stage <= SnowballAssets.MAX_SPLAT_STAGE) data.splats.put(Cell.parse(key.substring(6)), new Splat(stage, Long.parseLong(parts[1])));
                 }
             } catch (IllegalArgumentException | IndexOutOfBoundsException invalid) {
                 throw new IOException("Invalid Snowballs world entry: " + key, invalid);
@@ -124,21 +138,31 @@ final class SnowballWorldData {
     }
 
     void save(Path path) throws IOException {
+        write(path, snapshot(true));
+        dirty = false;
+    }
+
+    /**
+     * Copies the saved state; cheap enough to take under the world's data lock. Without progress, only the
+     * course layout and temporary blocks are kept: player finds then live in shared storage.
+     */
+    Properties snapshot(boolean includeProgress) {
         Properties properties = new Properties();
         properties.setProperty("format", "2");
         snowflakes.forEach((cell, identity) -> properties.setProperty("flake." + cell, identity.toString()));
-        collected.forEach((player, found) -> properties.setProperty("found." + player,
-            String.join(",", found.stream().map(UUID::toString).sorted().toList())));
-        completedPlayers.forEach(player -> properties.setProperty("completed." + player, "true"));
+        if (includeProgress) {
+            collected.forEach((player, found) -> properties.setProperty("found." + player,
+                String.join(",", found.stream().map(UUID::toString).sorted().toList())));
+            completedPlayers.forEach(player -> properties.setProperty("completed." + player, "true"));
+        }
         piles.forEach((cell, pile) -> properties.setProperty("pile." + cell, pile.respawnAt() + "," + pile.rotation()));
         splats.forEach((cell, splat) -> properties.setProperty("splat." + cell, splat.stage() + "," + splat.expiresAt()));
-        Files.createDirectories(path.getParent());
-        Path temp = path.resolveSibling(path.getFileName() + ".tmp");
-        try (Writer writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-            properties.store(writer, "Snowballs world progress and temporary blocks");
-        }
-        try { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-        catch (AtomicMoveNotSupportedException ignored) { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING); }
-        dirty = false;
+        return properties;
+    }
+
+    static void write(Path path, Properties properties) throws IOException {
+        StringWriter text = new StringWriter();
+        properties.store(text, "Snowballs world progress and temporary blocks");
+        AtomicFiles.write(path, text.toString());
     }
 }

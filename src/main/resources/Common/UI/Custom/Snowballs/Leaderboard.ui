@@ -15,17 +15,17 @@ $C.@PageOverlay {
       Background: #101d2b(0.98);
       Label {
         Anchor: (Height: 19);
-        Text: "SNOWBALLS";
+        Text: %snowballs.leaderboard.brand;
         Style: (...$C.@TitleStyle, FontSize: 14, TextColor: #8ce5df, LetterSpacing: 3, HorizontalAlignment: Center);
       }
       Label {
         Anchor: (Height: 39);
-        Text: "HALL OF SNOW";
+        Text: %snowballs.leaderboard.title;
         Style: (...$C.@TitleStyle, FontSize: 32, TextColor: #f0faff, LetterSpacing: 1, HorizontalAlignment: Center);
       }
       Label {
         Anchor: (Height: 21);
-        Text: "Big combos. Good rivalries. Your best moments.";
+        Text: %snowballs.leaderboard.tagline;
         Style: (FontSize: 14, TextColor: #9aafc1, HorizontalAlignment: Center, VerticalAlignment: Center);
       }
       Group { Anchor: (Height: 12); }
@@ -44,7 +44,7 @@ $C.@PageOverlay {
             Background: #172d3b;
             Label {
               Anchor: (Height: 21);
-              Text: "YOUR BEST COMBO";
+              Text: %snowballs.leaderboard.bestCombo;
               Style: (...$C.@TitleStyle, FontSize: 13, TextColor: #98b6c3, LetterSpacing: 1);
             }
             Label #PersonalCombo {
@@ -67,7 +67,7 @@ $C.@PageOverlay {
             Background: #2b2c31;
             Label {
               Anchor: (Height: 21);
-              Text: "YOUR BEST SCORE";
+              Text: %snowballs.leaderboard.bestScore;
               Style: (...$C.@TitleStyle, FontSize: 13, TextColor: #c7baa0, LetterSpacing: 1);
             }
             Label #PersonalScore {
@@ -84,7 +84,7 @@ $C.@PageOverlay {
         LayoutMode: Left;
         Label {
           FlexWeight: 1;
-          Text: "LEADERBOARD";
+          Text: %snowballs.leaderboard.heading;
           Style: (...$C.@TitleStyle, FontSize: 16, TextColor: #e0edf4, LetterSpacing: 1);
         }
         Label #RecordCount {
@@ -98,10 +98,10 @@ $C.@PageOverlay {
         LayoutMode: Left;
         Padding: (Left: 15, Right: 28);
         Background: #203348;
-        Label { Anchor: (Width: 64); Text: "RANK"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #98b1c4); }
-        Label { FlexWeight: 1; Text: "PLAYER"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #98b1c4); }
-        Label { Anchor: (Width: 130); Text: "BEST COMBO"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #a3d9d5, HorizontalAlignment: End); }
-        Label { Anchor: (Width: 150); Text: "BEST SCORE"; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #ddc99f, HorizontalAlignment: End); }
+        Label { Anchor: (Width: 64); Text: %snowballs.leaderboard.rank; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #98b1c4); }
+        Label { FlexWeight: 1; Text: %snowballs.leaderboard.player; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #98b1c4); }
+        Label { Anchor: (Width: 130); Text: %snowballs.leaderboard.comboColumn; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #a3d9d5, HorizontalAlignment: End); }
+        Label { Anchor: (Width: 150); Text: %snowballs.leaderboard.scoreColumn; Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #ddc99f, HorizontalAlignment: End); }
       }
       Group { Anchor: (Height: 6); }
       Group {
@@ -115,12 +115,12 @@ $C.@PageOverlay {
           Padding: (Top: 44);
           Label {
             Anchor: (Height: 34);
-            Text: "THE SNOW IS FRESH";
+            Text: %snowballs.leaderboard.emptyTitle;
             Style: (...$C.@TitleStyle, FontSize: 22, TextColor: #b9e6ec, HorizontalAlignment: Center);
           }
           Label {
             Anchor: (Height: 28);
-            Text: "Land a few hits and bank a combo to claim your place.";
+            Text: %snowballs.leaderboard.emptyHint;
             Style: (FontSize: 14, TextColor: #91aabf, HorizontalAlignment: Center, VerticalAlignment: Center);
           }
         }
@@ -137,12 +137,12 @@ $C.@PageOverlay {
           LayoutMode: Top;
           Label {
             Anchor: (Height: 21);
-            Text: "Keep it rolling. Every hit counts.";
+            Text: %snowballs.leaderboard.footer;
             Style: (FontSize: 14, TextColor: #c7dbe6, RenderBold: true);
           }
           Label {
             Anchor: (Height: 20);
-            Text: "Combos bank after 4.5s. Misses never reset them.";
+            Text: %snowballs.leaderboard.footerHint;
             Style: (FontSize: 12, TextColor: #89a2b7);
           }
         }
@@ -155,7 +155,7 @@ $C.@PageOverlay {
             Background: #24384a;
             Label {
               Anchor: (Full: 0);
-              Text: "ESC";
+              Text: %snowballs.leaderboard.escKey;
               Style: (...$C.@TitleStyle, FontSize: 12, TextColor: #dbeaf4, HorizontalAlignment: Center);
             }
           }
@@ -163,7 +163,7 @@ $C.@PageOverlay {
         Label {
           Anchor: (Width: 129);
           Padding: (Left: 10);
-          Text: "Back to the snow";
+          Text: %snowballs.leaderboard.back;
           Style: (FontSize: 13, TextColor: #a4bed0, VerticalAlignment: Center);
         }
       }

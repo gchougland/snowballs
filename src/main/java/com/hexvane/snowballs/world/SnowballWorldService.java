@@ -1,7 +1,10 @@
 package com.hexvane.snowballs.world;
 
+import com.hexvane.snowballs.SnowballAssets;
+import com.hexvane.snowballs.util.Players;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.logger.HytaleLogger;
 import com.hypixel.hytale.protocol.Position;
 import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.protocol.packets.world.CancelParticleSystems;
@@ -20,22 +23,32 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3ic;
 
 /** World-thread gameplay with persistent collectible identities and guarded temporary block edits. */
 public final class SnowballWorldService implements AutoCloseable {
+    private static final HytaleLogger LOG = HytaleLogger.forEnclosingClass();
     public static final long PILE_RESPAWN_MILLIS = 20_000L;
     private static final int MAX_SPLATS = 256;
-    private static final System.Logger LOG = System.getLogger(SnowballWorldService.class.getName());
-    private static volatile SnowballWorldService instance;
+    private static final long MAINTENANCE_INTERVAL_MS = 250;
+    private static final long SECRET_REFRESH_MS = 250;
+    private static final long SAVE_INTERVAL_MS = 5_000;
+    // A secret is shown within 50 blocks and hidden beyond 55, so it does not flicker at the edge.
+    private static final double SECRET_SHOW_RANGE_SQUARED = 50 * 50;
+    private static final double SECRET_HIDE_RANGE_SQUARED = 55 * 55;
+    // Snowflake hits use a generous 0.9 block radius around the block's centre.
+    private static final double COLLECT_RADIUS_SQUARED = 0.81;
 
     @FunctionalInterface
     public interface CollectionListener {
-        void collected(UUID player, String snowflakeKey, int found, int total, long nowMillis);
+        void collected(UUID player, int found, int total, long nowMillis);
     }
 
     private final SnowballWorldStore progress;
@@ -53,20 +66,35 @@ public final class SnowballWorldService implements AutoCloseable {
         this.worlds = progress.worlds();
         this.listener = listener;
         this.snowballsPerPile = snowballsPerPile;
-        instance = this;
     }
-
-    public static SnowballWorldService get() { return instance; }
 
     private SnowballWorldData data(World world) {
         return progress.data(world.getWorldConfig().getUuid());
     }
 
     /** Server-wide earned reward, including progress from worlds that are currently unloaded. */
-    public boolean hasSantaHat(UUID player) { return progress.hasSantaHat(player); }
+    public boolean hasSantaHat(UUID player) {
+        return progress.hasSantaHat(player);
+    }
 
     /** Clears only this player's finds and earned hat, while leaving placed flakes intact. */
-    public int resetSnowflakeProgress(UUID player) throws IOException { return progress.resetSnowflakeProgress(player); }
+    public CompletableFuture<Integer> resetSnowflakeProgress(UUID player) {
+        return progress.resetSnowflakeProgressAsync(player);
+    }
+
+    /** Moves snowflake progress to shared storage, importing what this server's files hold. Call once at startup. */
+    public void useShared(SharedProgress shared) throws IOException {
+        progress.useShared(shared);
+    }
+
+    /** Starts loading a joining player's shared progress. Their Santa hat appears once it has loaded. */
+    public void playerJoined(UUID player) {
+        progress.playerJoined(player);
+    }
+
+    public void playerLeft(UUID player) {
+        progress.playerLeft(player);
+    }
 
     /** Safe from an ECS tick: actual block writes run after store processing through the world queue. */
     public void tick(Store<EntityStore> store, long nowMillis) {
@@ -75,19 +103,24 @@ public final class SnowballWorldService implements AutoCloseable {
         SnowballWorldData data = data(world);
         synchronized (data) {
             if (nowMillis < data.nextMaintenance) return;
-            data.nextMaintenance = nowMillis + 250;
+            data.nextMaintenance = nowMillis + MAINTENANCE_INTERVAL_MS;
         }
         world.execute(() -> {
             if (closed) return;
             synchronized (data) {
                 maintain(world, data, nowMillis);
                 if (nowMillis >= data.nextParticles) {
-                    data.nextParticles = nowMillis + 250;
+                    data.nextParticles = nowMillis + SECRET_REFRESH_MS;
                     showSecrets(store, data);
                 }
+                if (data.writeFailed) {
+                    data.writeFailed = false;
+                    data.dirty = true;
+                }
                 if (data.dirty && nowMillis >= data.nextSave) {
-                    data.nextSave = nowMillis + 5_000;
-                    save(world.getWorldConfig().getUuid(), data);
+                    data.nextSave = nowMillis + SAVE_INTERVAL_MS;
+                    // Splats keep the file dirty all through a fight: write it off the world thread.
+                    progress.saveAsync(world.getWorldConfig().getUuid(), data);
                 }
             }
         });
@@ -98,9 +131,8 @@ public final class SnowballWorldService implements AutoCloseable {
             if (entry.getValue().respawnAt() > now) continue;
             String actual = SnowballBlocks.id(world, entry.getKey());
             if (actual == null) continue; // Preserve timers across unloaded chunks.
-            if ("Empty".equals(actual)) {
-                if (!SnowballBlocks.set(world, entry.getKey(), SnowballBlocks.PILE, entry.getValue().rotation())) continue;
-            }
+            if (SnowballAssets.EMPTY_BLOCK.equals(actual)
+                && !SnowballBlocks.set(world, entry.getKey(), SnowballAssets.PILE, entry.getValue().rotation())) continue;
             // A player's replacement block always wins over a scheduled respawn.
             data.piles.remove(entry.getKey());
             data.dirty = true;
@@ -108,16 +140,16 @@ public final class SnowballWorldService implements AutoCloseable {
         for (var entry : new HashMap<>(data.splats).entrySet()) {
             String actual = SnowballBlocks.id(world, entry.getKey());
             if (actual == null) continue;
-            boolean owned = SnowballBlocks.splatId(entry.getValue().stage()).equals(actual);
+            boolean owned = SnowballAssets.splat(entry.getValue().stage()).equals(actual);
             if (owned && now < entry.getValue().expiresAt()) continue;
-            if (owned && !SnowballBlocks.set(world, entry.getKey(), "Empty", 0)) continue;
+            if (owned && !SnowballBlocks.set(world, entry.getKey(), SnowballAssets.EMPTY_BLOCK, 0)) continue;
             // CarryBlock, a normal break, or a builder replacing it retires this splat permanently.
             data.splats.remove(entry.getKey());
             data.dirty = true;
         }
         for (SnowballWorldData.Cell cell : new ArrayList<>(data.snowflakes.keySet())) {
             String actual = SnowballBlocks.id(world, cell);
-            if (actual != null && !SnowballBlocks.SECRET.equals(actual)) data.remove(cell);
+            if (actual != null && !SnowballAssets.SECRET_SNOWFLAKE.equals(actual)) data.remove(cell);
         }
     }
 
@@ -127,15 +159,15 @@ public final class SnowballWorldService implements AutoCloseable {
         World world = store.getExternalData().getWorld();
         SnowballWorldData.Cell cell = cell(position);
         Player player = store.getComponent(playerRef, Player.getComponentType());
-        if (player == null || !SnowballBlocks.PILE.equals(SnowballBlocks.id(world, cell))) return false;
+        if (player == null || !SnowballAssets.PILE.equals(SnowballBlocks.id(world, cell))) return false;
         SnowballWorldData data = data(world);
         synchronized (data) {
             int rotation = SnowballBlocks.rotation(world, cell);
-            if (!SnowballBlocks.set(world, cell, "Empty", 0)) return false;
+            if (!SnowballBlocks.set(world, cell, SnowballAssets.EMPTY_BLOCK, 0)) return false;
             data.piles.put(cell, new SnowballWorldData.Pile(nowMillis + PILE_RESPAWN_MILLIS, rotation));
             data.dirty = true;
-            player.giveItem(new ItemStack("Snowballs_Snowball", snowballsPerPile), playerRef, store);
-            ParticleUtil.spawnParticleEffect("Snowballs_Impact", center(cell), store);
+            player.giveItem(new ItemStack(SnowballAssets.SNOWBALL, snowballsPerPile), playerRef, store);
+            ParticleUtil.spawnParticleEffect(SnowballAssets.PILE_PICKUP_PARTICLES, center(cell), store);
             return true;
         }
     }
@@ -151,10 +183,10 @@ public final class SnowballWorldService implements AutoCloseable {
         String actual = SnowballBlocks.id(world, cell);
         // The cancellable placement event precedes inventory validation and actual block writes.
         // A failed placement in the cooldown hole must not cancel the pile's pending respawn.
-        if (actual == null || "Empty".equals(actual)) return;
+        if (actual == null || SnowballAssets.EMPTY_BLOCK.equals(actual)) return;
         SnowballWorldData data = data(world);
         synchronized (data) {
-            if (SnowballBlocks.SECRET.equals(actual) && !SnowballBlocks.SECRET.equals(previousBlockId)) {
+            if (SnowballAssets.SECRET_SNOWFLAKE.equals(actual) && !SnowballAssets.SECRET_SNOWFLAKE.equals(previousBlockId)) {
                 // A placed replacement is a new collectible even if break and place shared one tick.
                 data.remove(cell);
                 data.register(cell);
@@ -171,7 +203,7 @@ public final class SnowballWorldService implements AutoCloseable {
         if (actual == null || previousBlockId.equals(actual)) return;
         SnowballWorldData data = data(world);
         synchronized (data) {
-            if (SnowballBlocks.SECRET.equals(previousBlockId)) data.remove(cell);
+            if (SnowballAssets.SECRET_SNOWFLAKE.equals(previousBlockId)) data.remove(cell);
             if (data.piles.remove(cell) != null) data.dirty = true;
             if (data.splats.remove(cell) != null) data.dirty = true;
         }
@@ -186,45 +218,51 @@ public final class SnowballWorldService implements AutoCloseable {
         if (closed || shooter == null) return false;
         World world = store.getExternalData().getWorld();
         SnowballWorldData data = data(world);
+        // This runs for every flying snowball every tick: reject far flakes with plain arithmetic first.
+        double minX = Math.min(start.x(), end.x()) - 1.4, maxX = Math.max(start.x(), end.x()) + 0.4;
+        double minY = Math.min(start.y(), end.y()) - 1.4, maxY = Math.max(start.y(), end.y()) + 0.4;
+        double minZ = Math.min(start.z(), end.z()) - 1.4, maxZ = Math.max(start.z(), end.z()) + 0.4;
         synchronized (data) {
+            if (data.snowflakes.isEmpty()) return false;
             for (var entry : data.snowflakes.entrySet()) {
+                var c = entry.getKey(); // block origin; its centre is +0.5 and the hit radius is 0.9
+                if (c.x() < minX || c.x() > maxX || c.y() < minY || c.y() > maxY || c.z() < minZ || c.z() > maxZ) continue;
                 if (data.hasCollected(shooter, entry.getValue())) continue;
                 Vector3d center = center(entry.getKey());
-                if (segmentDistanceSquared(start, end, center) > 0.81) continue;
-                if (!SnowballBlocks.SECRET.equals(SnowballBlocks.id(world, entry.getKey()))) continue;
+                if (nearestOnSegment(start, end, center).distanceSquared(center) > COLLECT_RADIUS_SQUARED) continue;
+                if (!SnowballAssets.SECRET_SNOWFLAKE.equals(SnowballBlocks.id(world, entry.getKey()))) continue;
                 if (!visibleFromSegment(world, start, end, center)) continue;
-                return collect(store, data, shooter, entry.getValue(), center, nowMillis);
+                return collect(store, data, shooter, entry.getKey(), entry.getValue(), center, nowMillis);
             }
         }
         return false;
     }
 
-    private boolean collect(Store<EntityStore> store, SnowballWorldData data, UUID shooter, UUID identity, Vector3d position, long now) {
+    private boolean collect(Store<EntityStore> store, SnowballWorldData data, UUID shooter, SnowballWorldData.Cell cell,
+                            UUID identity, Vector3d position, long now) {
         boolean alreadyRewarded = data.completedPlayers.contains(shooter);
         if (!data.collect(shooter, identity)) return false;
         World world = store.getExternalData().getWorld();
+        boolean completedNow = !alreadyRewarded && data.completedPlayers.contains(shooter);
+        if (progress.isShared()) progress.collected(world.getWorldConfig().getUuid(), shooter, cell, completedNow);
         // Save the completed course immediately so the earned cosmetic survives a server restart.
-        if (!alreadyRewarded && data.completedPlayers.contains(shooter)) save(world.getWorldConfig().getUuid(), data);
-        listener.collected(shooter, world.getWorldConfig().getUuid() + ":" + identity,
-            data.found(shooter), data.snowflakes.size(), now);
-        for (PlayerRef player : world.getPlayerRefs()) {
-            if (!shooter.equals(player.getUuid())) continue;
-            // Cancel the persistent system only on the collecting player's connection.
-            var viewers = secretViews.get(world.getWorldConfig().getUuid());
-            SecretView view = viewers == null ? null : viewers.get(shooter);
-            if (view != null) {
-                view.visible.entrySet().removeIf(entry -> {
-                    if (!identity.equals(entry.getValue())) return false;
-                    cancelSecret(player, entry.getKey());
-                    return true;
-                });
-            }
-            SoundUtil.playSoundEvent2dToPlayer(player, "Snowballs_Collect", SoundCategory.UI);
-            Ref<EntityStore> ref = player.getReference();
-            if (ref != null && ref.isValid() && ref.getStore() == store)
-                ParticleUtil.spawnParticleEffect("Snowballs_Secret_Collect", position, List.of(ref), store);
-            break;
+        else if (completedNow) save(world.getWorldConfig().getUuid(), data);
+        listener.collected(shooter, data.found(shooter), data.snowflakes.size(), now);
+        PlayerRef player = world.getPlayerRefs().stream().filter(ref -> shooter.equals(ref.getUuid())).findFirst().orElse(null);
+        if (player == null) return true;
+        // Cancel the persistent system only on the collecting player's connection.
+        var viewers = secretViews.get(world.getWorldConfig().getUuid());
+        SecretView view = viewers == null ? null : viewers.get(shooter);
+        if (view != null) {
+            view.visible.entrySet().removeIf(entry -> {
+                if (!identity.equals(entry.getValue())) return false;
+                cancelSecret(player, entry.getKey());
+                return true;
+            });
         }
+        SoundUtil.playSoundEvent2dToPlayer(player, SnowballAssets.COLLECT_SOUND, SoundCategory.UI);
+        Ref<EntityStore> ref = Players.entityIn(player, store);
+        if (ref != null) ParticleUtil.spawnParticleEffect(SnowballAssets.SECRET_COLLECT_PARTICLES, position, List.of(ref), store);
         return true;
     }
 
@@ -238,8 +276,8 @@ public final class SnowballWorldService implements AutoCloseable {
             if (closed) return;
             if (tryCollectSnowflake(store, point, shooter, nowMillis)) return;
             SnowballWorldData.Cell target = floor(new Vector3d(point).fma(-0.04, face));
-            if (SnowballBlocks.SECRET.equals(SnowballBlocks.id(world, target))) return;
-            ParticleUtil.spawnParticleEffect("Snowballs_Splat", new Vector3d(point).fma(0.025, face),
+            if (SnowballAssets.SECRET_SNOWFLAKE.equals(SnowballBlocks.id(world, target))) return;
+            ParticleUtil.spawnParticleEffect(SnowballAssets.SPLAT_PARTICLES, new Vector3d(point).fma(0.025, face),
                 (float) Math.atan2(face.x, face.z), (float) -Math.asin(Math.max(-1, Math.min(1, face.y))),
                 0, 1, 15, store);
             SnowballWorldData data = data(world);
@@ -248,9 +286,9 @@ public final class SnowballWorldService implements AutoCloseable {
                 SnowballWorldData.Cell existing = nearbySplat(data, point);
                 if (existing != null) {
                     SnowballWorldData.Splat splat = data.splats.get(existing);
-                    if (SnowballBlocks.splatId(splat.stage()).equals(SnowballBlocks.id(world, existing))) {
-                        int next = Math.min(8, splat.stage() + 1);
-                        if (next == splat.stage() || SnowballBlocks.set(world, existing, SnowballBlocks.splatId(next), 0)) {
+                    if (SnowballAssets.splat(splat.stage()).equals(SnowballBlocks.id(world, existing))) {
+                        int next = Math.min(SnowballAssets.MAX_SPLAT_STAGE, splat.stage() + 1);
+                        if (next == splat.stage() || SnowballBlocks.set(world, existing, SnowballAssets.splat(next), 0)) {
                             data.splats.put(existing, new SnowballWorldData.Splat(next, nowMillis + splatLifetime(next)));
                             data.dirty = true;
                         }
@@ -259,8 +297,8 @@ public final class SnowballWorldService implements AutoCloseable {
                 }
                 if (face.y < 0.45 || data.splats.size() >= MAX_SPLATS) return;
                 SnowballWorldData.Cell cell = floor(new Vector3d(point).fma(0.08, face));
-                if (!"Empty".equals(SnowballBlocks.id(world, cell))) return;
-                if (SnowballBlocks.set(world, cell, SnowballBlocks.splatId(1), 0)) {
+                if (!SnowballAssets.EMPTY_BLOCK.equals(SnowballBlocks.id(world, cell))) return;
+                if (SnowballBlocks.set(world, cell, SnowballAssets.splat(1), 0)) {
                     data.splats.put(cell, new SnowballWorldData.Splat(1, nowMillis + splatLifetime(1)));
                     data.dirty = true;
                 }
@@ -273,7 +311,10 @@ public final class SnowballWorldService implements AutoCloseable {
         double best = 1.4;
         for (var cell : data.splats.keySet()) {
             double distance = center(cell).distanceSquared(point);
-            if (distance < best) { nearest = cell; best = distance; }
+            if (distance < best) {
+                nearest = cell;
+                best = distance;
+            }
         }
         return nearest;
     }
@@ -284,14 +325,14 @@ public final class SnowballWorldService implements AutoCloseable {
         Map<UUID, SecretView> viewers = secretViews.computeIfAbsent(worldId, ignored -> new HashMap<>());
         Map<SnowballWorldData.Cell, UUID> loaded = new HashMap<>();
         for (var entry : data.snowflakes.entrySet()) {
-            if (SnowballBlocks.SECRET.equals(SnowballBlocks.id(world, entry.getKey()))) loaded.put(entry.getKey(), entry.getValue());
+            if (SnowballAssets.SECRET_SNOWFLAKE.equals(SnowballBlocks.id(world, entry.getKey()))) {
+                loaded.put(entry.getKey(), entry.getValue());
+            }
         }
         var present = new HashSet<UUID>();
-        for (PlayerRef player : world.getPlayerRefs()) {
-            Ref<EntityStore> ref = player.getReference();
-            if (ref == null || !ref.isValid() || ref.getStore() != store) continue;
+        Players.forEachIn(store, (player, ref) -> {
             TransformComponent transform = store.getComponent(ref, TransformComponent.getComponentType());
-            if (transform == null) continue;
+            if (transform == null) return;
             present.add(player.getUuid());
             SecretView view = viewers.get(player.getUuid());
             if (view == null || view.player != player || view.entity != ref) {
@@ -303,7 +344,7 @@ public final class SnowballWorldService implements AutoCloseable {
             for (var entry : loaded.entrySet()) {
                 if (data.hasCollected(player.getUuid(), entry.getValue())) continue;
                 // Hysteresis prevents repeated hide/show at the viewing-distance boundary.
-                double rangeSquared = view.visible.containsKey(entry.getKey()) ? 3_025 : 2_500;
+                double rangeSquared = view.visible.containsKey(entry.getKey()) ? SECRET_HIDE_RANGE_SQUARED : SECRET_SHOW_RANGE_SQUARED;
                 if (transform.getPosition().distanceSquared(center(entry.getKey())) <= rangeSquared)
                     desired.put(entry.getKey(), entry.getValue());
             }
@@ -313,10 +354,11 @@ public final class SnowballWorldService implements AutoCloseable {
                 view.visible.remove(entry.getKey());
             }
             for (var entry : desired.entrySet()) {
-                if (view.visible.putIfAbsent(entry.getKey(), entry.getValue()) == null)
-                    ParticleUtil.spawnParticleEffect("Snowballs_Secret", center(entry.getKey()), List.of(ref), store);
+                if (view.visible.putIfAbsent(entry.getKey(), entry.getValue()) == null) {
+                    ParticleUtil.spawnParticleEffect(SnowballAssets.SECRET_PARTICLES, center(entry.getKey()), List.of(ref), store);
+                }
             }
-        }
+        });
         viewers.entrySet().removeIf(entry -> {
             if (present.contains(entry.getKey())) return false;
             clearView(entry.getValue(), worldId);
@@ -344,13 +386,14 @@ public final class SnowballWorldService implements AutoCloseable {
         player.getPacketHandler().writeNoCache(new CancelParticleSystems(
             new Position(cell.x(), cell.y(), cell.z()),
             new Position(cell.x() + 1, cell.y() + 1, cell.z() + 1),
-            new String[] { "Snowballs_Secret" }, true));
+            new String[] {SnowballAssets.SECRET_PARTICLES}, true));
     }
 
     private static void clearView(SecretView view, UUID worldId) {
         // A late old-world cleanup must never cancel effects at the same coordinates in a new world.
-        if (worldId.equals(view.player.getWorldUuid()))
+        if (worldId.equals(view.player.getWorldUuid())) {
             view.visible.keySet().forEach(cell -> cancelSecret(view.player, cell));
+        }
         view.visible.clear();
     }
 
@@ -358,34 +401,41 @@ public final class SnowballWorldService implements AutoCloseable {
         final PlayerRef player;
         final Ref<EntityStore> entity;
         final Map<SnowballWorldData.Cell, UUID> visible = new HashMap<>();
-        SecretView(PlayerRef player, Ref<EntityStore> entity) { this.player = player; this.entity = entity; }
+
+        SecretView(PlayerRef player, Ref<EntityStore> entity) {
+            this.player = player;
+            this.entity = entity;
+        }
+    }
+
+    /** Forgets per-viewer particle bookkeeping of worlds that are no longer loaded. Saved progress stays. */
+    public void pruneVisuals(Set<UUID> loadedWorlds) {
+        secretViews.keySet().removeIf(world -> !loadedWorlds.contains(world));
     }
 
     public int totalSnowflakes(World world) {
         SnowballWorldData data = data(world);
-        synchronized (data) { return data.snowflakes.size(); }
+        synchronized (data) {
+            return data.snowflakes.size();
+        }
     }
 
-    public int collectedSnowflakes(World world, UUID player) {
-        SnowballWorldData data = data(world);
-        synchronized (data) { return data.found(player); }
+    /** Mounds last 15 seconds, and 10 more for every stage they have grown. */
+    static long splatLifetime(int stage) {
+        return 15_000L + Math.clamp(stage - 1, 0, SnowballAssets.MAX_SPLAT_STAGE - 1) * 10_000L;
     }
 
-    static long splatLifetime(int stage) { return 15_000L + Math.min(7, Math.max(0, stage - 1)) * 10_000L; }
-
-    static double segmentDistanceSquared(Vector3dc start, Vector3dc end, Vector3dc point) {
+    /** The point of the segment from {@code start} to {@code end} closest to {@code point}. */
+    static Vector3d nearestOnSegment(Vector3dc start, Vector3dc end, Vector3dc point) {
         Vector3d delta = new Vector3d(end).sub(start);
         double length = delta.lengthSquared();
-        double t = length < 0.000001 ? 0 : Math.max(0, Math.min(1, new Vector3d(point).sub(start).dot(delta) / length));
-        return new Vector3d(start).fma(t, delta).distanceSquared(point);
+        double t = length < 1e-6 ? 0 : Math.clamp(new Vector3d(point).sub(start).dot(delta) / length, 0, 1);
+        return new Vector3d(start).fma(t, delta);
     }
 
     /** The generous flake hit radius must not reach through a wall beside the projectile. */
     private static boolean visibleFromSegment(World world, Vector3dc start, Vector3dc end, Vector3dc center) {
-        Vector3d delta = new Vector3d(end).sub(start);
-        double length = delta.lengthSquared();
-        double t = length < 0.000001 ? 0 : Math.max(0, Math.min(1, new Vector3d(center).sub(start).dot(delta) / length));
-        Vector3d nearest = new Vector3d(start).fma(t, delta);
+        Vector3d nearest = nearestOnSegment(start, end, center);
         int steps = Math.max(1, (int) Math.ceil(nearest.distance(center) * 8));
         for (int i = 0; i < steps; i++) {
             Vector3d sample = new Vector3d(nearest).lerp(center, (double) i / steps);
@@ -394,22 +444,36 @@ public final class SnowballWorldService implements AutoCloseable {
         return true;
     }
 
-    private static Vector3d center(SnowballWorldData.Cell cell) { return new Vector3d(cell.x() + 0.5, cell.y() + 0.5, cell.z() + 0.5); }
-    private static SnowballWorldData.Cell cell(Vector3ic point) { return new SnowballWorldData.Cell(point.x(), point.y(), point.z()); }
-    private static SnowballWorldData.Cell floor(Vector3dc point) { return new SnowballWorldData.Cell((int) Math.floor(point.x()), (int) Math.floor(point.y()), (int) Math.floor(point.z())); }
-
-    private void save(UUID world, SnowballWorldData data) {
-        try { progress.save(world, data); }
-        catch (IOException e) { LOG.log(System.Logger.Level.ERROR, "Could not save Snowballs world progress", e); }
+    private static Vector3d center(SnowballWorldData.Cell cell) {
+        return new Vector3d(cell.x() + 0.5, cell.y() + 0.5, cell.z() + 0.5);
     }
 
-    @Override public void close() {
+    private static SnowballWorldData.Cell cell(Vector3ic point) {
+        return new SnowballWorldData.Cell(point.x(), point.y(), point.z());
+    }
+
+    private static SnowballWorldData.Cell floor(Vector3dc point) {
+        return new SnowballWorldData.Cell((int) Math.floor(point.x()), (int) Math.floor(point.y()), (int) Math.floor(point.z()));
+    }
+
+    private void save(UUID world, SnowballWorldData data) {
+        try {
+            progress.save(world, data);
+        } catch (IOException failure) {
+            LOG.at(Level.SEVERE).withCause(failure).log("Could not save Snowballs world progress");
+        }
+    }
+
+    @Override
+    public void close() {
         closed = true;
-        worlds.forEach((world, data) -> { synchronized (data) {
-            var viewers = secretViews.remove(world);
-            if (viewers != null) viewers.values().forEach(view -> clearView(view, world));
-            if (data.dirty) save(world, data);
-        } });
-        if (instance == this) instance = null;
+        worlds.forEach((world, data) -> {
+            synchronized (data) {
+                var viewers = secretViews.remove(world);
+                if (viewers != null) viewers.values().forEach(view -> clearView(view, world));
+                if (data.dirty || data.writeFailed) save(world, data);
+            }
+        });
+        progress.close();
     }
 }

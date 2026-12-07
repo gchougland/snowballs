@@ -1,28 +1,34 @@
 package com.hexvane.snowballs.throwing;
 
-import com.hexvane.snowballs.game.SnowballGame;
-import com.hexvane.snowballs.game.ShotFacts;
+import com.hexvane.snowballs.SnowballAssets;
 import com.hexvane.snowballs.cosmetics.SantaHatService;
+import com.hexvane.snowballs.cosmetics.SnowmanCostume;
+import com.hexvane.snowballs.game.ShotFacts;
+import com.hexvane.snowballs.game.SnowballGame;
 import com.hexvane.snowballs.ui.SnowballHudService;
+import com.hexvane.snowballs.util.Players;
+import com.hexvane.snowballs.world.SnowballBlocks;
 import com.hexvane.snowballs.world.SnowballWorldService;
-import com.hypixel.hytale.component.*;
+import com.hypixel.hytale.component.CommandBuffer;
+import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.RemoveReason;
+import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.protocol.ChangeVelocityType;
 import com.hypixel.hytale.protocol.SoundCategory;
-import com.hypixel.hytale.protocol.PlayerSkinUpdate;
 import com.hypixel.hytale.server.core.Message;
-import com.hypixel.hytale.server.core.asset.type.model.config.Model;
-import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
 import com.hypixel.hytale.server.core.asset.type.soundevent.config.SoundEvent;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.InteractionManager;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
-import com.hypixel.hytale.server.core.modules.entity.component.*;
-import com.hypixel.hytale.server.core.modules.entity.player.PlayerSkinComponent;
-import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems;
-import com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock;
+import com.hypixel.hytale.server.core.modules.entity.component.BoundingBox;
+import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
+import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.interaction.InteractionModule;
 import com.hypixel.hytale.server.core.modules.interaction.InteractionSimulationHandler;
+import com.hypixel.hytale.server.core.modules.interaction.components.CarriedBlock;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Interaction;
 import com.hypixel.hytale.server.core.modules.physics.component.Velocity;
 import com.hypixel.hytale.server.core.modules.projectile.ProjectileModule;
@@ -30,33 +36,53 @@ import com.hypixel.hytale.server.core.modules.projectile.config.ProjectileConfig
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.ParticleUtil;
 import com.hypixel.hytale.server.core.universe.world.SoundUtil;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import org.joml.Vector3d;
-import org.joml.Vector3dc;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
+import org.joml.Vector3d;
 
-/** Uses the game's swept projectile physics for blocks and entity hits. All ECS work stays on its world thread. */
+/** Throws, flights and hits. Uses the game's swept projectile physics; all ECS work stays on its world thread. */
 public final class SnowballCombat {
-    // The asset's base eye height/hitbox compensate for this scale, keeping player-sized physics.
-    private static final float SNOWMAN_SCALE = 2f;
+    private static final int MAX_ACTIVE_PER_PLAYER = 16;
+    private static final long THROW_COOLDOWN_MS = 220;
+    private static final long PROJECTILE_LIFETIME_MS = 8_000;
+    private static final long UI_INTERVAL_MS = 50;
+    private static final double BIG_PUFF_RADIUS_SQUARED = 4 * 4;
+    // Hits above this share of the target's height count as headshots.
+    private static final double HEADSHOT_HEIGHT = 0.77;
+    private static final double DEFAULT_PLAYER_HEIGHT = 1.8;
+    private static final double DEFAULT_EYE_HEIGHT = 1.6;
+    private static final String RIVALRY_COLOR = "#d4f5ff";
+
     private final SnowballGame game;
     private final SnowballWorldService worldFeatures;
     private final SnowballHudService hud;
     private final SantaHatService santaHats;
+    private final SnowmanCostume costume;
     private final boolean arcPreviewEnabled;
-    private final Map<Ref<EntityStore>, Shot> shots = new ConcurrentHashMap<>();
-    private final Map<UUID, Morph> morphs = new ConcurrentHashMap<>();
+    // One registry per world. Its contents are touched only on that world's thread; the outer map lets
+    // world removal drop a whole registry without walking other worlds' projectiles every tick.
+    private final Map<Store<EntityStore>, WorldShots> worlds = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastThrow = new ConcurrentHashMap<>();
-    private final Map<Store<EntityStore>, Long> nextUiUpdate = new ConcurrentHashMap<>();
 
     public SnowballCombat(SnowballGame game, SnowballWorldService worldFeatures, SnowballHudService hud,
-                          SantaHatService santaHats, boolean arcPreviewEnabled) {
-        this.game = game; this.worldFeatures = worldFeatures; this.hud = hud;
+                          SantaHatService santaHats, SnowmanCostume costume, boolean arcPreviewEnabled) {
+        this.game = game;
+        this.worldFeatures = worldFeatures;
+        this.hud = hud;
         this.santaHats = santaHats;
+        this.costume = costume;
         this.arcPreviewEnabled = arcPreviewEnabled;
     }
 
+    /** Throws the held snowball, or the carried packed snowball for a big throw. False if nothing was thrown. */
     public boolean launch(InteractionContext context, double charge, boolean big) {
         var cb = context.getCommandBuffer();
         if (cb == null) return false;
@@ -65,51 +91,63 @@ public final class SnowballCombat {
         Aim aim = aim(context, charge, big);
         if (player == null || aim == null) return false;
         long now = System.currentTimeMillis();
-        if (now - lastThrow.getOrDefault(player.getUuid(), 0L) < 220) return false;
-        if (shots.values().stream().filter(s -> s.owner.equals(player.getUuid()) && !s.done).count() >= 16) return false;
-        var config = ProjectileConfig.getAssetMap().getAsset(big ? "Snowballs_Big_Projectile_Config" : "Snowballs_Projectile_Config");
+        if (now - lastThrow.getOrDefault(player.getUuid(), 0L) < THROW_COOLDOWN_MS) return false;
+        WorldShots world = worlds.computeIfAbsent(cb.getStore(), ignored -> new WorldShots());
+        if (world.activeFor(player.getUuid()) >= MAX_ACTIVE_PER_PLAYER) return false;
+        var config = ProjectileConfig.getAssetMap().getAsset(SnowballAssets.projectileConfig(big));
         if (config == null) return false;
-        var carried = cb.getComponent(shooter, CarriedBlock.getComponentType());
-        boolean nativeCarry = big && carried != null && "Snowballs_Packed_Snowball".equals(carried.getBlockTypeKey());
-        if (!nativeCarry) {
+        CarriedBlock carried = carriedPackedSnowball(context, big);
+        if (carried == null) {
+            if (!holdsSnowball(context, big)) return false;
             var held = context.getHeldItem();
-            String expected = big ? "Snowballs_Big_Snowball" : "Snowballs_Snowball";
-            if (held == null || !expected.equals(held.getItemId()) || context.getHeldItemContainer() == null) return false;
-            var tx = context.getHeldItemContainer().removeItemStackFromSlot(context.getHeldItemSlot(), held, 1);
-            if (!tx.succeeded()) return false;
-            context.setHeldItem(tx.getSlotAfter());
+            var removed = context.getHeldItemContainer().removeItemStackFromSlot(context.getHeldItemSlot(), held, 1);
+            if (!removed.succeeded()) return false;
+            context.setHeldItem(removed.getSlotAfter());
         }
-        Vector3d launchVelocity = aim.velocity();
-        Vector3d origin = aim.origin();
-        double speed = launchVelocity.length();
+        Vector3d velocity = aim.velocity();
+        double speed = velocity.length();
         var projectile = ProjectileModule.get().spawnProjectile(null, null, shooter, cb, config,
-            new Vector3d(origin), launchVelocity.normalize(), 1f, (float)(speed / config.getLaunchForce()), 8_000);
+            new Vector3d(aim.origin()), velocity.normalize(), 1f, (float) (speed / config.getLaunchForce()),
+            PROJECTILE_LIFETIME_MS);
         cb.addComponent(projectile, InteractionModule.get().getInteractionManagerComponent(),
             new InteractionManager(null, new InteractionSimulationHandler()));
-        shots.put(projectile, new Shot(cb.getStore(), player.getUuid(), player.getUsername(), origin, now, aim.airborne(), big));
+        world.add(projectile, new Shot(world, player.getUuid(), player.getUsername(), aim.origin(), now, big));
         lastThrow.put(player.getUuid(), now);
-        if (nativeCarry) {
+        if (carried != null) {
             carried.clearItemContainer();
             cb.tryRemoveComponent(shooter, CarriedBlock.getComponentType());
         }
         return true;
     }
 
+    /** Shows the thrower where the snowball would land, if the arc preview is enabled. */
     public void previewCharge(InteractionContext context, double charge, boolean big) {
         if (!arcPreviewEnabled) return;
         var cb = context.getCommandBuffer();
-        if (cb == null) return;
-        var carried = cb.getComponent(context.getEntity(), CarriedBlock.getComponentType());
-        boolean nativeCarry = big && carried != null && "Snowballs_Packed_Snowball".equals(carried.getBlockTypeKey());
-        var held = context.getHeldItem();
-        if (!nativeCarry && (held == null || !(big ? "Snowballs_Big_Snowball" : "Snowballs_Snowball").equals(held.getItemId()))) return;
-        var config = ProjectileConfig.getAssetMap().getAsset(big ? "Snowballs_Big_Projectile_Config" : "Snowballs_Projectile_Config");
+        if (cb == null || (carriedPackedSnowball(context, big) == null && !holdsSnowball(context, big))) return;
+        var config = ProjectileConfig.getAssetMap().getAsset(SnowballAssets.projectileConfig(big));
         Aim aim = aim(context, charge, big);
-        if (aim != null && config != null)
+        if (aim != null && config != null) {
             SnowballTrajectoryPreview.show(context.getEntity(), aim.origin(), aim.velocity(), config, cb);
+        }
+    }
+
+    /** The packed snowball a big throw would use, when the player carries one. */
+    @Nullable
+    private static CarriedBlock carriedPackedSnowball(InteractionContext context, boolean big) {
+        if (!big) return null;
+        var carried = context.getCommandBuffer().getComponent(context.getEntity(), CarriedBlock.getComponentType());
+        return carried != null && SnowballAssets.PACKED_SNOWBALL.equals(carried.getBlockTypeKey()) ? carried : null;
+    }
+
+    private static boolean holdsSnowball(InteractionContext context, boolean big) {
+        var held = context.getHeldItem();
+        return held != null && SnowballAssets.snowballItem(big).equals(held.getItemId())
+            && context.getHeldItemContainer() != null;
     }
 
     /** Preview and release share every input, including launch height and bounded player momentum. */
+    @Nullable
     private static Aim aim(InteractionContext context, double charge, boolean big) {
         var cb = context.getCommandBuffer();
         if (cb == null) return null;
@@ -119,63 +157,71 @@ public final class SnowballCombat {
         if (transform == null || head == null) return null;
         var movement = cb.getComponent(shooter, MovementStatesComponent.getComponentType());
         var states = movement == null ? null : movement.getMovementStates();
+        boolean crouching = states != null && states.crouching;
         boolean airborne = airborne(cb, shooter);
         var velocity = cb.getComponent(shooter, Velocity.getComponentType());
-        Vector3d momentum = velocity == null ? new Vector3d() : new Vector3d(velocity.getClientVelocity());
-        var launch = ThrowMath.launch(vec(head.getDirection()), vec(momentum), charge,
-            states != null && states.crouching, states != null && states.sprinting, airborne, big);
+        var momentum = velocity == null ? ThrowMath.Vec.ZERO : ThrowMath.Vec.of(velocity.getClientVelocity());
+        var launch = ThrowMath.launch(ThrowMath.Vec.of(head.getDirection()), momentum, charge,
+            crouching, states != null && states.sprinting, airborne, big);
         var model = cb.getComponent(shooter, ModelComponent.getComponentType());
-        double eyeHeight = model == null ? 1.6 : model.getModel().getEyeHeight(shooter, cb);
-        Vector3d origin = new Vector3d(transform.getPosition()).add(0, eyeHeight - (states != null && states.crouching ? 0.1 : 0.15), 0);
-        return new Aim(origin, joml(launch.velocity()), airborne);
+        double eyeHeight = model == null ? DEFAULT_EYE_HEIGHT : model.getModel().getEyeHeight(shooter, cb);
+        Vector3d origin = new Vector3d(transform.getPosition()).add(0, eyeHeight - (crouching ? 0.1 : 0.15), 0);
+        return new Aim(origin, launch.velocity().toJoml());
     }
 
-    private record Aim(Vector3d origin, Vector3d velocity, boolean airborne) {}
+    private record Aim(Vector3d origin, Vector3d velocity) {}
 
+    /** Runs when a snowball touches something: another snowball, a snowflake, a player or a block. */
     public void impact(InteractionContext context) {
         var cb = context.getCommandBuffer();
         if (cb == null) return;
         var projectile = context.getEntity();
-        Shot shot = shots.get(projectile);
+        WorldShots world = worlds.get(cb.getStore());
+        if (world == null) return;
+        Shot shot = world.shots.get(projectile);
         if (shot == null || shot.done || !projectile.isValid()) return;
         var location = context.getMetaStore().getIfPresentMetaObject(Interaction.HIT_LOCATION);
         var transform = cb.getComponent(projectile, TransformComponent.getComponentType());
         if (transform == null) return;
         Vector3d at = location == null ? new Vector3d(transform.getPosition()) : new Vector3d(location.x, location.y, location.z);
         var victim = context.getTargetEntity();
-        Shot other = victim == null ? null : shots.get(victim);
+        Shot other = victim == null ? null : world.shots.get(victim);
         if (other != null && !other.done) {
-            burst("Snowballs_Clash", "Snowballs_Impact", at, cb);
-            remove(projectile, shot, cb); remove(victim, other, cb); return;
+            burst(SnowballAssets.Burst.CLASH, at, cb);
+            remove(projectile, shot, cb);
+            remove(victim, other, cb);
+            return;
         }
         long now = System.currentTimeMillis();
         if (worldFeatures.tryCollectSnowflake(cb.getStore(), at, shot.owner, now)) {
-            remove(projectile, shot, cb); return;
+            remove(projectile, shot, cb);
+            return;
         }
         if (shot.big) {
-            burst("Snowballs_Big_Impact", "Snowballs_Big_Impact", at, cb);
-            int hits = 0;
-            for (var candidate : cb.getExternalData().getWorld().getPlayerRefs()) {
-                var ref = candidate.getReference();
-                if (ref == null || !ref.isValid() || ref.getStore() != cb.getStore() || shot.owner.equals(candidate.getUuid())) continue;
-                var pos = cb.getComponent(ref, TransformComponent.getComponentType());
-                if (pos == null || pos.getPosition().distanceSquared(at) > 16) continue;
+            burst(SnowballAssets.Burst.BIG_IMPACT, at, cb);
+            int[] hits = {0};
+            Players.forEachIn(cb.getStore(), (candidate, ref) -> {
+                if (shot.owner.equals(candidate.getUuid())) return;
+                var position = cb.getComponent(ref, TransformComponent.getComponentType());
+                if (position == null || position.getPosition().distanceSquared(at) > BIG_PUFF_RADIUS_SQUARED) return;
                 // Solid cover shields players from the puff.
-                if (!clearPath(cb.getStore(), at, new Vector3d(pos.getPosition()).add(0, 1, 0))) continue;
-                score(shot, ref, at, false, ++hits, now, cb);
-            }
+                if (!clearPath(cb.getStore(), at, new Vector3d(position.getPosition()).add(0, 1, 0))) return;
+                score(shot, ref, at, false, ++hits[0], now, cb);
+            });
         } else if (victim != null && victim.isValid() && cb.getComponent(victim, PlayerRef.getComponentType()) != null) {
-            var pos = cb.getComponent(victim, TransformComponent.getComponentType());
+            var position = cb.getComponent(victim, TransformComponent.getComponentType());
             var bounds = cb.getComponent(victim, BoundingBox.getComponentType());
-            double height = bounds == null ? 1.8 : bounds.getBoundingBox().height();
-            boolean headshot = pos != null && at.y >= pos.getPosition().y + height * 0.77;
-            burst(headshot ? "Snowballs_Headshot" : "Snowballs_Impact",
-                headshot ? "Snowballs_Headshot" : "Snowballs_Impact", at, cb);
+            double height = bounds == null ? DEFAULT_PLAYER_HEIGHT : bounds.getBoundingBox().height();
+            boolean headshot = position != null && at.y >= position.getPosition().y + height * HEADSHOT_HEIGHT;
+            burst(headshot ? SnowballAssets.Burst.HEADSHOT : SnowballAssets.Burst.IMPACT, at, cb);
             score(shot, victim, at, headshot, 1, now, cb);
         } else {
-            burst("Snowballs_Impact", "Snowballs_Impact", at, cb);
+            burst(SnowballAssets.Burst.IMPACT, at, cb);
             var physics = cb.getComponent(projectile, ProjectileModule.get().getStandardPhysicsProviderComponentType());
-            if (victim == null && physics != null && physics.getContactBlock() != null) {
+            // Splats and mounds are saved in main-grid (world) coordinates; leave other grids untouched.
+            var grid = context.getMetaStore().getIfPresentMetaObject(Interaction.TARGET_CHUNK_GRID);
+            boolean mainGrid = grid == null || grid.isMainChunkGrid();
+            if (victim == null && mainGrid && physics != null && physics.getContactBlock() != null) {
                 worldFeatures.onBlockHit(cb.getStore(), at, new Vector3d(physics.getContactNormal()), shot.owner, now);
             }
         }
@@ -191,207 +237,199 @@ public final class SnowballCombat {
         var result = game.hit(shot.owner, target.getUuid(), shot.ownerName, target.getUsername(),
             new ShotFacts(shot.origin.distance(impact), now - shot.born, airborne(cb, owner),
                 airborne(cb, victim), headshot, hitCount), now);
-        var targetTransform = cb.getComponent(victim, TransformComponent.getComponentType());
-        if (targetTransform != null) {
-            var away = new Vector3d(targetTransform.getPosition()).sub(shot.big ? impact : shot.origin);
-            away.y = 0;
-            if (away.lengthSquared() < 0.0001) away.set(0, 0, 1);
-            away.normalize().mul(shot.big ? 6.0 : 1.15).add(0, shot.big ? 3.0 : 0.55, 0);
-            var velocity = cb.getComponent(victim, Velocity.getComponentType());
-            if (velocity != null) velocity.addInstruction(away, null, ChangeVelocityType.Add);
-        }
+        knockBack(shot, victim, impact, cb);
         if (result.rivalryStarted()) {
-            // Announce locally to this pair, without global spam or matchmaking.
-            target.sendMessage(Message.raw(result.rivalryAnnouncement()).color("#d4f5ff"));
+            // Announce only to this pair, without global spam or matchmaking.
+            Message announcement = Message.translation("snowballs.chat.rivalryStarted")
+                .param("shooter", shot.ownerName).param("target", target.getUsername()).color(RIVALRY_COLOR);
+            target.sendMessage(announcement);
             var sender = cb.getComponent(owner, PlayerRef.getComponentType());
-            if (sender != null) sender.sendMessage(Message.raw(result.rivalryAnnouncement()).color("#d4f5ff"));
+            if (sender != null) sender.sendMessage(announcement);
         }
-        if (result.snowmanTriggered()) morph(victim, target.getUuid(), result.snowmanUntil(), cb);
+        if (result.snowmanTriggered()) costume.apply(victim, target.getUuid(), result.snowmanUntil(), cb);
     }
 
+    /** Small snowballs nudge the target away from the thrower; a big one throws everyone away from the burst. */
+    private static void knockBack(Shot shot, Ref<EntityStore> victim, Vector3d impact, CommandBuffer<EntityStore> cb) {
+        var transform = cb.getComponent(victim, TransformComponent.getComponentType());
+        var velocity = cb.getComponent(victim, Velocity.getComponentType());
+        if (transform == null || velocity == null) return;
+        var away = new Vector3d(transform.getPosition()).sub(shot.big ? impact : shot.origin);
+        away.y = 0;
+        if (away.lengthSquared() < 0.0001) away.set(0, 0, 1);
+        away.normalize().mul(shot.big ? 6.0 : 1.15).add(0, shot.big ? 3.0 : 0.55, 0);
+        velocity.addInstruction(away, null, ChangeVelocityType.Add);
+    }
+
+    /** Called once per world tick: moves bookkeeping for flying snowballs and refreshes player HUDs. */
     public void tick(Store<EntityStore> store, CommandBuffer<EntityStore> cb, long now) {
-        List<Map.Entry<Ref<EntityStore>, Shot>> active = shots.entrySet().stream()
-            .filter(e -> e.getValue().store == store && !e.getValue().done).toList();
-        for (int i=0; i<active.size(); i++) {
-            var entry = active.get(i); var ref = entry.getKey(); Shot shot = entry.getValue();
-            if (!ref.isValid()) { shots.remove(ref); continue; }
+        WorldShots world = worlds.computeIfAbsent(store, ignored -> new WorldShots());
+        if (!world.shots.isEmpty()) tickShots(world, store, cb, now);
+        if (now < world.nextUiUpdate) return;
+        world.nextUiUpdate = now + UI_INTERVAL_MS;
+        game.tick(now);
+        Players.forEachIn(store, (playerRef, ref) -> {
+            var player = cb.getComponent(ref, Player.getComponentType());
+            if (player == null) return;
+            costume.expire(ref, playerRef.getUuid(), now, cb);
+            santaHats.refresh(ref, playerRef, cb, worldFeatures.hasSantaHat(playerRef.getUuid()));
+            hud.update(player, playerRef, now); // also registers the player's current name
+        });
+    }
+
+    private void tickShots(WorldShots world, Store<EntityStore> store, CommandBuffer<EntityStore> cb, long now) {
+        int capacity = world.shots.size();
+        List<Ref<EntityStore>> refs = new ArrayList<>(capacity);
+        List<Shot> active = new ArrayList<>(capacity);
+        List<Vector3d> ends = new ArrayList<>(capacity);
+        for (var iterator = world.shots.entrySet().iterator(); iterator.hasNext(); ) {
+            var entry = iterator.next();
+            Ref<EntityStore> ref = entry.getKey();
+            Shot shot = entry.getValue();
+            if (!ref.isValid()) {
+                iterator.remove();
+                world.released(shot);
+                continue;
+            }
             var transform = cb.getComponent(ref, TransformComponent.getComponentType());
             if (transform == null || shot.done) continue;
-            Vector3d end = new Vector3d(transform.getPosition());
-            if (now - shot.born > 8_000) { remove(ref, shot, cb); continue; }
-            if (worldFeatures.tryCollectSnowflake(store, shot.previous, end, shot.owner, now)) {
-                remove(ref, shot, cb); continue;
+            refs.add(ref);
+            active.add(shot);
+            ends.add(new Vector3d(transform.getPosition()));
+        }
+        int count = active.size();
+        for (int i = 0; i < count; i++) {
+            Shot shot = active.get(i);
+            if (now - shot.born > PROJECTILE_LIFETIME_MS
+                || worldFeatures.tryCollectSnowflake(store, shot.previous, ends.get(i), shot.owner, now)) {
+                remove(refs.get(i), shot, cb);
             }
-            for (int j=i+1; j<active.size() && !shot.done; j++) {
-                var second = active.get(j); Shot other = second.getValue();
-                if (other.done || !second.getKey().isValid()) continue;
-                var otherTransform = cb.getComponent(second.getKey(), TransformComponent.getComponentType());
-                if (otherTransform == null) continue;
-                double radius = (shot.big ? 0.45 : 0.14) + (other.big ? 0.45 : 0.14);
-                if (ThrowMath.collide(vec(shot.previous), vec(end), vec(other.previous), vec(otherTransform.getPosition()), radius)) {
-                    burst("Snowballs_Clash", "Snowballs_Impact", new Vector3d(end).lerp(otherTransform.getPosition(), 0.5), cb);
-                    remove(ref, shot, cb); remove(second.getKey(), other, cb);
-                }
-            }
+        }
+        // Snowball-on-snowball: sweep and prune over the ones still flying (ThrowMath.collidingPairs).
+        List<Integer> live = new ArrayList<>(count);
+        List<ThrowMath.Vec> starts = new ArrayList<>(count);
+        List<ThrowMath.Vec> stops = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            if (active.get(i).done) continue;
+            live.add(i);
+            starts.add(ThrowMath.Vec.of(active.get(i).previous));
+            stops.add(ThrowMath.Vec.of(ends.get(i)));
+        }
+        double[] radii = live.stream().mapToDouble(i -> active.get(i).radius()).toArray();
+        for (int[] pair : ThrowMath.collidingPairs(starts, stops, radii)) {
+            int i = live.get(pair[0]);
+            int j = live.get(pair[1]);
+            Shot shot = active.get(i);
+            Shot other = active.get(j);
+            if (shot.done || other.done) continue; // each snowball pops at most once
+            burst(SnowballAssets.Burst.CLASH, new Vector3d(ends.get(i)).lerp(ends.get(j), 0.5), cb);
+            remove(refs.get(i), shot, cb);
+            remove(refs.get(j), other, cb);
         }
         // Advance snapshots together, so comparison order cannot change collision outcomes.
-        for (var entry : active) if (!entry.getValue().done && entry.getKey().isValid()) {
-            var transform = cb.getComponent(entry.getKey(), TransformComponent.getComponentType());
-            if (transform != null) entry.getValue().previous.set(transform.getPosition());
-        }
-        if (now >= nextUiUpdate.getOrDefault(store, 0L)) {
-            nextUiUpdate.put(store, now + 50);
-            game.tick(now);
-            for (var playerRef : store.getExternalData().getWorld().getPlayerRefs()) {
-                var ref = playerRef.getReference();
-                if (ref == null || !ref.isValid() || ref.getStore() != store) continue;
-                var player = cb.getComponent(ref, Player.getComponentType());
-                if (player == null) continue;
-                Morph morph = morphs.get(playerRef.getUuid());
-                if (morph != null && now >= morph.until) restore(ref, playerRef.getUuid(), morph, cb);
-                santaHats.refresh(ref, playerRef, cb, worldFeatures.hasSantaHat(playerRef.getUuid()));
-                game.register(playerRef.getUuid(), playerRef.getUsername());
-                hud.update(player, playerRef, now);
-            }
+        for (int i = 0; i < count; i++) {
+            if (!active.get(i).done) active.get(i).previous.set(ends.get(i));
         }
     }
 
-    private void morph(Ref<EntityStore> ref, UUID id, long until, CommandBuffer<EntityStore> cb) {
-        var original = cb.getComponent(ref, ModelComponent.getComponentType());
-        var asset = ModelAsset.getAssetMap().getAsset("Snowballs_Snowman");
-        if (asset == null || original == null) return;
-        Morph previous = morphs.get(id);
-        Model restoreTo = previous != null && "Snowballs_Snowman".equals(original.getModel().getModelAssetId())
-            ? previous.original : original.getModel();
-        var persistent = cb.getComponent(ref, PersistentModel.getComponentType());
-        var savedPersistent = persistent == null ? null : new PersistentModel(persistent.getModelReference());
-        var skin = cb.getComponent(ref, PlayerSkinComponent.getComponentType());
-        var restoreSkin = skin != null ? skin : previous == null ? null : previous.skin;
-        morphs.put(id, new Morph(restoreTo, until, restoreSkin));
-        // Skin and model packets are tracked independently. Suppress the skin component for the
-        // whole costume so neither a pending hat update nor a new viewer can render it on top.
-        if (skin != null) cb.tryRemoveComponent(ref, PlayerSkinComponent.getComponentType());
-        var visible = cb.getComponent(ref, EntityTrackerSystems.Visible.getComponentType());
-        if (visible != null) for (var viewer : visible.visibleTo.values()) {
-            if (viewer.visible.contains(ref)) viewer.queueUpdate(ref, new PlayerSkinUpdate());
-        }
-        cb.putComponent(ref, ModelComponent.getComponentType(), new ModelComponent(Model.createScaledModel(asset, SNOWMAN_SCALE)));
-        // ModelChange normally persists every model swap. Keep autosaves/crashes from saving the temporary costume.
-        if (savedPersistent != null) cb.putComponent(ref, PersistentModel.getComponentType(), savedPersistent);
-    }
-
-    private void restore(Ref<EntityStore> ref, UUID id, Morph morph, ComponentAccessor<EntityStore> accessor) {
-        var current = accessor.getComponent(ref, ModelComponent.getComponentType());
-        if (current != null && "Snowballs_Snowman".equals(current.getModel().getModelAssetId())) {
-            accessor.putComponent(ref, ModelComponent.getComponentType(), new ModelComponent(morph.original));
-        }
-        var skin = accessor.getComponent(ref, PlayerSkinComponent.getComponentType());
-        if (skin == null && morph.skin != null) {
-            skin = morph.skin;
-            accessor.putComponent(ref, PlayerSkinComponent.getComponentType(), skin);
-        }
-        if (skin != null) skin.setNetworkOutdated();
-        morphs.remove(id, morph);
-    }
-
+    /** Takes off costumes and drops the world's snowballs, for plugin shutdown. Call on the world thread. */
     public void restoreWorld(Store<EntityStore> store) {
-        for (var player : store.getExternalData().getWorld().getPlayerRefs()) {
-            var ref = player.getReference(); var morph = morphs.get(player.getUuid());
-            if (ref != null && ref.isValid() && ref.getStore() == store && morph != null) restore(ref, player.getUuid(), morph, store);
-        }
-        shots.entrySet().removeIf(e -> e.getValue().store == store);
-        nextUiUpdate.remove(store);
+        costume.restoreWorld(store);
+        worlds.remove(store);
     }
 
-    /** Runs on the world thread before the engine serializes/removes a player holder. */
-    public void restoreHolder(Holder<EntityStore> holder, UUID id, boolean forgetMorph) {
-        Morph morph = morphs.get(id);
-        var current = holder.getComponent(ModelComponent.getComponentType());
-        if (morph != null && current != null && "Snowballs_Snowman".equals(current.getModel().getModelAssetId())) {
-            holder.putComponent(ModelComponent.getComponentType(), new ModelComponent(morph.original));
-            if (holder.getComponent(PersistentModel.getComponentType()) != null)
-                holder.putComponent(PersistentModel.getComponentType(), new PersistentModel(morph.original.toReference()));
-        }
-        if (morph != null) {
-            var skin = holder.getComponent(PlayerSkinComponent.getComponentType());
-            if (skin == null && morph.skin != null) {
-                skin = morph.skin;
-                holder.putComponent(PlayerSkinComponent.getComponentType(), skin);
-            }
-            if (skin != null) skin.setNetworkOutdated();
-        }
-        if (forgetMorph) forgetPlayer(id);
+    /** Drops bookkeeping for a world that is going away. Touches no ECS state, so any thread may call it. */
+    public void forgetWorld(Store<EntityStore> store) {
+        worlds.remove(store);
     }
 
-    /** World changes keep the remaining costume duration while saved player data keeps the original model. */
-    public void resumeHolder(Holder<EntityStore> holder, UUID id, long now) {
-        Morph morph = morphs.get(id);
-        if (morph == null) return;
-        if (now >= morph.until) { morphs.remove(id, morph); return; }
-        var asset = ModelAsset.getAssetMap().getAsset("Snowballs_Snowman");
-        if (asset != null) {
-            var skin = holder.getComponent(PlayerSkinComponent.getComponentType());
-            morphs.put(id, new Morph(morph.original, morph.until, skin != null ? skin : morph.skin));
-            if (skin != null) holder.tryRemoveComponent(PlayerSkinComponent.getComponentType());
-            holder.putComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createScaledModel(asset, SNOWMAN_SCALE)));
-        }
+    /** Drops registries of worlds no longer loaded, in case a removal event fired before the last tick. */
+    public void pruneWorlds(Set<World> loaded) {
+        worlds.keySet().removeIf(store -> !loaded.contains(store.getExternalData().getWorld()));
     }
 
     public void forgetPlayer(UUID id) {
-        morphs.remove(id);
+        costume.forget(id);
         lastThrow.remove(id);
     }
 
     private static boolean airborne(ComponentAccessor<EntityStore> accessor, Ref<EntityStore> ref) {
         var movement = accessor.getComponent(ref, MovementStatesComponent.getComponentType());
         if (movement == null) return false;
-        var s = movement.getMovementStates();
-        return !s.onGround && !s.flying && !s.swimming && !s.climbing && (s.jumping || s.falling || s.fallingFar);
+        var states = movement.getMovementStates();
+        return !states.onGround && !states.flying && !states.swimming && !states.climbing
+            && (states.jumping || states.falling || states.fallingFar);
     }
 
+    /** True if no block other than air or this mod's own blocks lies between the two points. */
     private static boolean clearPath(Store<EntityStore> store, Vector3d from, Vector3d to) {
         var world = store.getExternalData().getWorld();
-        double distance = from.distance(to);
-        int steps = Math.max(1, (int)Math.ceil(distance * 5));
-        for (int i=1;i<steps;i++) {
-            Vector3d p = new Vector3d(from).lerp(to, (double)i/steps);
-            int x = (int)Math.floor(p.x), y = (int)Math.floor(p.y), z = (int)Math.floor(p.z);
-            var sectionRef = world.getChunkStore().getChunkSectionReferenceAtBlock(x, y, z);
-            if (sectionRef == null || !sectionRef.isValid()) return false;
-            var section = world.getChunkStore().getStore().getComponent(sectionRef,
-                com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection.getComponentType());
-            if (section == null) return false;
-            var block = com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType.getAssetMap().getAsset(section.get(x, y, z));
-            if (block != null && block.getId() != null && !block.getId().equals("Empty")
-                && !block.getId().startsWith("Snowballs_")) return false;
+        int steps = Math.max(1, (int) Math.ceil(from.distance(to) * 5));
+        Vector3d point = new Vector3d();
+        for (int i = 1; i < steps; i++) {
+            from.lerp(to, (double) i / steps, point);
+            String id = SnowballBlocks.id(world, (int) Math.floor(point.x), (int) Math.floor(point.y), (int) Math.floor(point.z));
+            if (id == null) return false;
+            if (!id.equals(SnowballAssets.EMPTY_BLOCK) && !id.startsWith(SnowballAssets.PREFIX)) return false;
         }
         return true;
     }
 
-    private void remove(Ref<EntityStore> ref, Shot shot, CommandBuffer<EntityStore> cb) {
+    private static void remove(Ref<EntityStore> ref, Shot shot, CommandBuffer<EntityStore> cb) {
         if (shot.done) return;
-        shot.done = true; shots.remove(ref);
+        shot.done = true;
+        if (shot.world.shots.remove(ref, shot)) shot.world.released(shot);
         if (ref.isValid()) cb.removeEntity(ref, RemoveReason.REMOVE);
     }
-    private static void burst(String particle, String sound, Vector3d at, ComponentAccessor<EntityStore> accessor) {
-        ParticleUtil.spawnParticleEffect(particle, at, accessor);
-        int index = SoundEvent.getAssetMap().getIndex(sound);
+
+    private static void burst(SnowballAssets.Burst burst, Vector3d at, ComponentAccessor<EntityStore> accessor) {
+        ParticleUtil.spawnParticleEffect(burst.particles, at, accessor);
+        int index = SoundEvent.getAssetMap().getIndex(burst.sound);
         if (index > 0) SoundUtil.playSoundEvent3d(index, SoundCategory.SFX, at.x, at.y, at.z, 1f, 1f, accessor);
     }
-    private static ThrowMath.Vec vec(Vector3dc v) { return new ThrowMath.Vec(v.x(),v.y(),v.z()); }
-    private static Vector3d joml(ThrowMath.Vec v) { return new Vector3d(v.x(),v.y(),v.z()); }
-    private record Morph(Model original, long until, PlayerSkinComponent skin) {}
+
+    /** Projectiles of one world; used only on that world's thread. */
+    private static final class WorldShots {
+        final Map<Ref<EntityStore>, Shot> shots = new HashMap<>();
+        final Map<UUID, Integer> perOwner = new HashMap<>();
+        long nextUiUpdate;
+
+        int activeFor(UUID owner) {
+            return perOwner.getOrDefault(owner, 0);
+        }
+
+        void add(Ref<EntityStore> ref, Shot shot) {
+            shots.put(ref, shot);
+            perOwner.merge(shot.owner, 1, Integer::sum);
+        }
+
+        void released(Shot shot) {
+            perOwner.computeIfPresent(shot.owner, (id, count) -> count > 1 ? count - 1 : null);
+        }
+    }
+
     private static final class Shot {
-        final Store<EntityStore> store;
+        final WorldShots world;
         final UUID owner;
         final String ownerName;
-        final Vector3d origin, previous;
+        final Vector3d origin;
+        final Vector3d previous;
         final long born;
-        final boolean airborne, big;
+        final boolean big;
         boolean done;
-        Shot(Store<EntityStore> store, UUID owner, String name, Vector3d origin, long born, boolean airborne, boolean big) {
-            this.store=store; this.owner=owner; ownerName=name; this.origin=new Vector3d(origin);
-            previous=new Vector3d(origin); this.born=born; this.airborne=airborne; this.big=big;
+
+        Shot(WorldShots world, UUID owner, String ownerName, Vector3d origin, long born, boolean big) {
+            this.world = world;
+            this.owner = owner;
+            this.ownerName = ownerName;
+            this.origin = new Vector3d(origin);
+            this.previous = new Vector3d(origin);
+            this.born = born;
+            this.big = big;
+        }
+
+        double radius() {
+            return big ? 0.45 : 0.14;
         }
     }
 }

@@ -18,16 +18,16 @@ public final class SnowballsCommand extends AbstractPlayerCommand {
     private final SnowballGame game;
 
     public SnowballsCommand(SnowballGame game, SnowballWorldService worlds) {
-        this("snowballs", game, worlds, true);
+        this("snowballs", "snowballs.commands.snowballs.desc", game, worlds, true);
     }
 
-    private SnowballsCommand(String name, SnowballGame game, SnowballWorldService worlds, boolean root) {
-        super(name, "See Snowballs high scores and personal bests");
+    private SnowballsCommand(String name, String description, SnowballGame game, SnowballWorldService worlds, boolean root) {
+        super(name, description);
         this.game = game;
         // Reading the public game board is available to every player.
         requireNoPermission();
         if (root) {
-            addSubCommand(new SnowballsCommand("leaderboard", game, worlds, false));
+            addSubCommand(new SnowballsCommand("leaderboard", "snowballs.commands.leaderboard.desc", game, worlds, false));
             addSubCommand(new ResetSnowflakesCommand(game, worlds));
             addSubCommand(new ClearLeaderboardCommand(game));
         }

@@ -1,5 +1,6 @@
 package com.hexvane.snowballs.cosmetics;
 
+import com.hexvane.snowballs.util.Players;
 import com.hypixel.hytale.component.ComponentAccessor;
 import com.hypixel.hytale.component.Holder;
 import com.hypixel.hytale.component.Ref;
@@ -15,19 +16,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Applies the collection reward to the live entity without changing its account skin or saved model. */
 public final class SantaHatService {
-    // Aetherhaven's SantaHat cosmetic points at these same base-game assets:
-    // Cosmetics/Head/SantaHat.blockymodel and SantaHat_Texture/SantaHat_Greyscale_Texture.png.
-    // The pre-release registry already provides the native half-covering SantaHat entry and red tint.
-    // Using it preserves the client's hair/hat rules and needs no Aetherhaven dependency or duplicate assets.
+    // The game's own head cosmetic, so the client's hair and hat rules apply and no assets are duplicated.
     static final String SANTA_HAT = "SantaHat.Red";
     private final ConcurrentHashMap<UUID, Session> sessions = new ConcurrentHashMap<>();
 
-    /** Call on the entity's world thread after any snowman expiration/model restoration. */
+    /** Call on the entity's world thread after any snowman costume has expired. */
     public void refresh(Ref<EntityStore> ref, PlayerRef player, ComponentAccessor<EntityStore> accessor, boolean earned) {
         var model = accessor.getComponent(ref, ModelComponent.getComponentType());
         // Sending a skin update during the costume could replace its rendered model. Leave all appearance
         // components alone until the snowman wears off, even if collection progress is reset meanwhile.
-        if (model != null && "Snowballs_Snowman".equals(model.getModel().getModelAssetId())) return;
+        if (SnowmanCostume.isWorn(model)) return;
         var current = accessor.getComponent(ref, PlayerSkinComponent.getComponentType());
         if (current == null) return;
         Session session = sessions.get(player.getUuid());
@@ -41,8 +39,9 @@ public final class SantaHatService {
             sessions.put(player.getUuid(), session);
         }
         PlayerSkin next = session.overlay.update(current.getPlayerSkin(), earned);
-        if (next != current.getPlayerSkin())
+        if (next != current.getPlayerSkin()) {
             accessor.putComponent(ref, PlayerSkinComponent.getComponentType(), new PlayerSkinComponent(next));
+        }
         if (!earned) sessions.remove(player.getUuid(), session);
     }
 
@@ -54,18 +53,16 @@ public final class SantaHatService {
         var current = holder.getComponent(PlayerSkinComponent.getComponentType());
         if (current != null) {
             PlayerSkin restored = session.overlay.update(current.getPlayerSkin(), false);
-            if (restored != current.getPlayerSkin())
+            if (restored != current.getPlayerSkin()) {
                 holder.putComponent(PlayerSkinComponent.getComponentType(), new PlayerSkinComponent(restored));
+            }
         }
         sessions.remove(playerId, session);
     }
 
-    /** Run on the world thread after combat.restoreWorld during plugin shutdown. */
+    /** Run on the world thread after {@link SnowmanCostume#restoreWorld} during plugin shutdown. */
     public void restoreWorld(Store<EntityStore> store) {
-        for (PlayerRef player : store.getExternalData().getWorld().getPlayerRefs()) {
-            Ref<EntityStore> ref = player.getReference();
-            if (ref != null && ref.isValid() && ref.getStore() == store) refresh(ref, player, store, false);
-        }
+        Players.forEachIn(store, (player, ref) -> refresh(ref, player, store, false));
     }
 
     private record Session(PlayerRef player, Overlay overlay) {}

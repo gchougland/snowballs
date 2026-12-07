@@ -2,7 +2,7 @@
 
 Status: **not yet run in a game client**. Record the tested game/server version, date, server log, and results below. A successful build or server asset-load check does not replace these checks.
 
-Use two matching pre-release clients, called **A** and **B**, in an ordinary test world. A third client **C** is required for the last multi-target/rivalry cases. Use normal walking/jumping, rather than creative flight, when testing airborne tricks. Give both players `Snowballs_Snowball`; give the builder `Snowballs_Pile`, `Snowballs_Secret_Snowflake`, and `Snowballs_Packed_Snowball`. Start with `runServerNoSync` unless you intend to copy in-game asset edits back to source.
+Use two matching 0.8 pre-release clients, called **A** and **B**, in an ordinary test world. A third client **C** is required for the last multi-target/rivalry cases. Use normal walking/jumping, rather than creative flight, when testing airborne tricks. Give both players `Snowballs_Snowball`; give the builder `Snowballs_Pile`, `Snowballs_Secret_Snowflake`, and `Snowballs_Packed_Snowball`. Start with `runServerNoSync` unless you intend to copy in-game asset edits back to source.
 
 ## Controls and flight
 
@@ -72,7 +72,7 @@ Use two matching pre-release clients, called **A** and **B**, in an ordinary tes
 - [ ] Watch a secret snowflake for at least 30 seconds. It rotates continuously without the former three-quarter-second flashes. Walk beyond 50 blocks and return, then change worlds and reconnect; only eligible players see one continuous effect per marker.
 - [ ] A hits one marker. A hears the collection chime, sees `1 / 2`, and its continuous particle effect disappears immediately. B still sees it.
 - [ ] A shoots the collected marker again. It gives no second collection, and B can still collect it once.
-- [ ] A collects the second marker. The toast reads `2 / 2` and disappears after roughly 2.5 seconds. A receives the completion message and the red Santa hat appears on A for both clients, using the same style as Aetherhaven's hat. B remains unchanged until completing their own hunt.
+- [ ] A collects the second marker. The toast reads `2 / 2` and disappears after roughly 2.5 seconds. A receives the completion message and the red Santa hat appears on A for both clients. B remains unchanged until completing their own hunt.
 - [ ] Restart the server and reconnect both clients. Each player's collected markers remain hidden independently.
 - [ ] After A unlocks the hat, change worlds, reconnect, and restart the server. The hat applies automatically even when the completed world is unloaded. A's account cosmetic selection outside this server stays unchanged.
 - [ ] Turn the rewarded player into a snowman. It is twice the original visual size, roughly player height, with the original camera height and collision dimensions. The hat is hidden during the transformation and returns after the original player model is restored. Check reconnecting and transferring worlds during this sequence; have another client enter viewing range while the costume is active.
@@ -91,6 +91,15 @@ Use two matching pre-release clients, called **A** and **B**, in an ordinary tes
 - [ ] Leave A–B idle for 20 seconds while continuing A–C. Only A–B quietly disappears. Rivalry announcements go only to their pair.
 - [ ] Throw a packed snowball so it bursts within four blocks of both B and C. Both register once; A gains two combo hits and one Double Hit bonus.
 - [ ] Place one target outside the radius and one behind solid cover. Neither receives the burst through that protection.
+
+## Shared storage (two servers, one Postgres)
+
+- [ ] Start two servers with `"Storage": "Postgres"` and the same database. Both log that they are sharing through Postgres.
+- [ ] A banks a combo on server 1. Within about 10 seconds the record shows in `/snowballs` on server 2.
+- [ ] A finds a snowflake on server 1, then joins server 2 running a copy of the same world. That snowflake stays hidden for A, and the count continues from where it was.
+- [ ] A completes the hunt on server 1, then joins server 2. The Santa hat appears shortly after joining.
+- [ ] `/snowballs clearleaderboard` on server 1 empties the board on server 2 within about 10 seconds, and an old combo banked on server 2 afterwards does not bring a cleared record back.
+- [ ] Chat messages, HUD labels and the leaderboard show text, not translation keys such as `snowballs.hud.combo`.
 
 ## Test record
 

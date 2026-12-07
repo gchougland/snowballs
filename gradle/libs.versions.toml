@@ -1,11 +1,19 @@
 [versions]
-jetbrains-annotations = "26.0.2-1"
-jspecify = "1.0.0"
+embedded-postgres = "2.2.3"
+hytale-mod = "0.8.1"
+jedis = "8.1.0"
+junit = "5.11.4"
+postgresql = "42.7.15"
+shadow = "9.6.1"
 
 [libraries]
-jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrains-annotations" }
-jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
-
-[bundles]
+embedded-postgres = { module = "io.zonky.test:embedded-postgres", version.ref = "embedded-postgres" }
+jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 
 [plugins]
+hytale-mod = { id = "hytale-mod", version.ref = "hytale-mod" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

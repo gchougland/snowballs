@@ -1,17 +1,25 @@
 package com.hexvane.snowballs.throwing;
 
+import com.hexvane.snowballs.throwing.ThrowMath.Vec;
 import java.util.ArrayList;
 import java.util.List;
-import static com.hexvane.snowballs.throwing.ThrowMath.Vec;
 
 /** Airborne prediction with the native Standard physics gravity and projected-box quadratic drag. */
 public final class TrajectoryMath {
     private static final double MARKER_SPACING = 1.5;
     private static final int MAX_MARKERS = 42;
+    private static final double FIRST_MARKER_DISTANCE = 2.25;
+    private static final double MAX_SECONDS = 6;
+    private static final int MAX_STEPS = 1200;
+
     private TrajectoryMath() {}
+
     public record State(Vec position, Vec velocity) {}
+
     public record Path(List<Vec> points, boolean impact) {}
-    @FunctionalInterface public interface Collision {
+
+    @FunctionalInterface
+    public interface Collision {
         /** First contact along this segment, or null when unobstructed. */
         Vec contact(Vec from, Vec to);
     }
@@ -36,8 +44,8 @@ public final class TrajectoryMath {
                              double tickSeconds, Collision collision) {
         var points = new ArrayList<Vec>();
         State state = new State(origin, velocity);
-        double untilPoint = 2.25;
-        int maxSteps = Math.min(1200, (int)Math.ceil(6 / tickSeconds));
+        double untilPoint = FIRST_MARKER_DISTANCE;
+        int maxSteps = Math.min(MAX_STEPS, (int) Math.ceil(MAX_SECONDS / tickSeconds));
         for (int step = 0; step < maxSteps && points.size() < MAX_MARKERS; step++) {
             // The new native provider initializes gravity/drag at the END of its first tick.
             State next = step == 0 ? new State(origin.add(velocity.scale(tickSeconds)), velocity)

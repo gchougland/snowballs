@@ -1,33 +1,30 @@
 package com.hexvane.snowballs.config;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.hexvane.snowballs.util.AtomicFiles;
+import com.hypixel.hytale.codec.ExtraInfo;
+import com.hypixel.hytale.server.core.util.BsonUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
-/** Makes new settings visible in existing configs while retaining their values and unknown keys. */
+/** Adds settings introduced in newer versions to an existing config, keeping its values and unknown keys. */
 public final class SnowballsConfigFile {
     private SnowballsConfigFile() {}
 
-    public static void appendMissingSettings(Path path, SnowballsConfig defaults) throws IOException {
-        var json = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+    public static void appendMissingSettings(Path path) throws IOException {
+        JsonObject json = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject defaults = BsonUtil.translateBsonToJson(SnowballsConfig.CODEC.encode(new SnowballsConfig(), new ExtraInfo()).asDocument())
+            .getAsJsonObject();
         boolean changed = false;
-        if (!json.has("EnableArcPreview")) {
-            json.addProperty("EnableArcPreview", defaults.isArcPreviewEnabled());
+        for (var entry : defaults.entrySet()) {
+            if (json.has(entry.getKey())) continue;
+            json.add(entry.getKey(), entry.getValue());
             changed = true;
         }
-        if (!json.has("SnowballsPerPile")) {
-            json.addProperty("SnowballsPerPile", defaults.getSnowballsPerPile());
-            changed = true;
-        }
-        if (!changed) return;
-        Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
-        Files.writeString(temporary, new GsonBuilder().setPrettyPrinting().create().toJson(json) + "\n", StandardCharsets.UTF_8);
-        try { Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-        catch (AtomicMoveNotSupportedException ignored) { Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING); }
+        if (changed) AtomicFiles.write(path, new GsonBuilder().setPrettyPrinting().create().toJson(json) + "\n");
     }
 }
